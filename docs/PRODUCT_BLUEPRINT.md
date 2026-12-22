@@ -151,7 +151,7 @@ A entrega 1 não exige conta nenhuma. Para a 2, você cria as contas da Vercel, 
 
 ## 13. Entrega 4, chat e reações
 
-**[Aprovado em 22/12/2026]** Opção A, conversa nas poltronas (descartadas: B, coluna fixa; C, só balões). Construída e testada neste computador. Resultado aprovado pelo usuário no mesmo dia. Publicação autorizada em 22/12/2026; o servidor de salas foi publicado. **Pendente:** confirmação do teste em iPhone real.
+**[Aprovado em 22/12/2026]** Opção A, conversa nas poltronas (descartadas: B, coluna fixa; C, só balões). Construída e testada neste computador. Resultado aprovado pelo usuário no mesmo dia. Publicada em 22/12/2026 em https://scen-io.vercel.app e testada no ar com duas pessoas simuladas. **Pendente:** confirmação do teste em iPhone real.
 
 - **Balão:** aparece embaixo da poltrona de quem falou, na cor da pessoa, por 4 a 11 s conforme o tamanho. Mostra 2 linhas no celular e 3 no computador; tocar nele abre a conversa.
 - **Barra:** "Reagir" e "Escrever" ocupam o lugar dos botões de reprodução enquanto abertos; o vídeo não muda de tamanho.
