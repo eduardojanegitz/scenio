@@ -1,10 +1,109 @@
-/* Visual neutro e provisório: a identidade será escolhida na entrega 3. */
+/* Identidade "Estúdio", escolhida em 22/12/2026. Veja docs/IDENTIDADE.md. */
 @import 'tailwindcss';
+@import '@fontsource-variable/inter/opsz.css';
+
+@theme { --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif; }
+/* Mesmo limite que a cena usa para trocar de enquadramento. */
+@custom-variant largo (@media (width >= 48rem) and (aspect-ratio >= 4/5));
 @layer base {
-  :root { color-scheme: light; }
-  body { @apply bg-white text-neutral-900 antialiased; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-blue-700; }
+  :root { color-scheme: light; --bg: #f3f4f6; --ink: #1a1b1f; --soft: #565a63; --main: #1a1b1f; --on: #fff; --glass: #ffffffb8; --hover: #fff; --line: #0000001f; --edge: #7b7f88; --danger: #b3261e; background: var(--bg); }
+  /* Dentro da sala tudo escurece, para assistir. */
+  :root[data-plano='sala'] { color-scheme: dark; --bg: #000; --ink: #f6f6f8; --soft: #b4b7bf; --main: #fff; --on: #111; --glass: #222327; --hover: #34353b; --line: #ffffff24; --edge: #80838c; --danger: #ffb4ab; }
+  body { @apply relative min-h-dvh font-sans antialiased; color: var(--ink); overflow-x: clip; letter-spacing: -.011em; }
+  :focus-visible { @apply outline-3 outline-offset-3; outline-color: var(--ink); }
+  h1, h2 { @apply font-semibold text-balance; letter-spacing: -.035em; line-height: 1.06; }
 }
-@utility btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-neutral-400 bg-white px-4 font-medium hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-main { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-neutral-900 px-5 font-medium text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50; }
-@utility field { @apply min-h-11 w-full min-w-0 rounded-md border border-neutral-400 bg-white px-3 text-base; }
+@utility btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full whitespace-nowrap px-4 font-medium transition-[scale,background-color] duration-300 hover:scale-[1.03] hover:bg-(--hover) active:scale-95 disabled:pointer-events-none disabled:opacity-50; background-color: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+@utility btn-main { @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full whitespace-nowrap px-6 font-medium transition-[scale] duration-300 hover:scale-[1.03] active:scale-95 disabled:pointer-events-none disabled:opacity-50; background-color: var(--main); color: var(--on); }
+@utility field { @apply min-h-13 w-full min-w-0 rounded-2xl px-4 text-base placeholder:text-(--soft) placeholder:opacity-100; background-color: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); }
+@utility soft { color: var(--soft); }
+@utility danger { @apply font-medium; color: var(--danger); }
+
+.logo { @apply text-[1.3rem] leading-none font-semibold; letter-spacing: -.04em; }
+
+/* Estúdio em 3D, atrás de tudo. Veja src/cena. */
+.cena { @apply absolute inset-x-0 top-0 -z-10 overflow-hidden; height: 100lvh; }
+/* Na sala, alcança as poltronas mesmo com o celular deitado. */
+:root[data-plano='sala'] .cena { height: max(100lvh, 40rem); }
+.cena > * { @apply absolute inset-0 size-full; }
+.cena img { @apply object-cover; object-position: 50% 60%; }
+.cena canvas { @apply opacity-0; transition: opacity .8s; }
+:root[data-cena='viva'] .cena canvas, :root[data-cena='leve'] .cena canvas { @apply opacity-100; }
+:root[data-plano='sala'] .cena img, :root:not([data-plano]) .cena { @apply invisible; }
+/* Clareia atrás do texto só onde o fundo pode atrapalhar a leitura. */
+:root[data-cena='parada'][data-plano='inicio'] .cena::after { @apply absolute inset-0 content-['']; background: linear-gradient(var(--bg) 22%, #f3f4f600 34%); }
+:root:is([data-plano='convite'], [data-plano='chegada'], [data-plano='aviso']) .cena::after { @apply absolute inset-0 content-['']; background: linear-gradient(0deg, var(--bg) 38%, #f3f4f600 60%); }
+@media not all and (width >= 48rem) and (aspect-ratio >= 4/5) { :root[data-cena='parada']:is([data-plano='convite'], [data-plano='chegada'], [data-plano='aviso']) .cena img { translate: 0 -24%; } }
+@media (width >= 48rem) and (aspect-ratio >= 4/5) {
+  :root:is([data-plano='convite'], [data-plano='chegada'], [data-plano='aviso']) .cena::after { background: linear-gradient(90deg, var(--bg) 22%, #f3f4f600 46%); }
+  :root[data-cena='parada']:is([data-plano='convite'], [data-plano='chegada'], [data-plano='aviso']) .cena img { object-position: 0 60%; translate: 24% 0; }
+}
+
+/* Início */
+.topo { @apply absolute top-5 left-4 md:left-8; }
+.abertura { @apply grid min-h-dvh grid-rows-[auto_1fr_auto] justify-items-center px-4 pt-[12dvh] pb-6 text-center md:pt-[10dvh]; }
+.abertura h1 { font-size: clamp(2.75rem, min(7.4vw, 14dvh), 7rem); letter-spacing: -.05em; }
+@media (width < 48rem) { .abertura h1 { font-size: min(14.5vw, 11dvh); } }
+.abertura header p { @apply mt-3 text-lg text-balance md:text-2xl; color: var(--soft); animation: surge 1.1s .75s cubic-bezier(.16, 1, .3, 1) backwards; }
+.abertura form { @apply row-start-3 grid w-full max-w-135 gap-3; animation: surge 1.1s .95s cubic-bezier(.16, 1, .3, 1) backwards; }
+@media (height < 30rem) and (width >= 40rem) { .abertura { @apply pt-5; } .abertura header p { @apply mt-1 text-base; } }
+.pilula { @apply flex gap-1.5 rounded-full p-1.5; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 #fff, 0 12px 40px #0000001a; -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8); }
+.pilula input { @apply min-h-12 min-w-0 flex-1 bg-transparent px-4 text-base outline-none placeholder:text-(--soft) placeholder:opacity-100; }
+.pilula:has(input:focus-visible) { @apply outline-3 outline-offset-3; outline-color: var(--ink); }
+.palavra { @apply inline-block; animation: palavra 1.2s calc(var(--i) * 130ms + .1s) cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes palavra { from { opacity: 0; filter: blur(14px); transform: translateY(.35em); } }
+
+/* Entrada e avisos: texto de lado no computador, embaixo no celular. */
+.lado { @apply grid min-h-dvh content-end gap-4 px-4 pt-[34dvh] pb-6 text-lg largo:content-center largo:gap-5 largo:py-14 largo:pl-[6vw]; }
+@media (width >= 48rem) and (aspect-ratio >= 4/5) { .lado { max-width: min(32rem, 44vw); } }
+.lado h1 { @apply text-[2.1rem] largo:text-[min(3.4rem,11dvh)]; overflow-wrap: anywhere; }
+.lado > :not(.topo) { animation: surge 1s .2s cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes surge { from { opacity: 0; transform: translateY(14px); } }
+
+/* Sala. A câmera voa para dentro da tela; o vídeo e os controles aparecem quando ela chega. */
+.sala > *, .stage > * { transition: opacity .7s; }
+:root[data-voo] :is(.sala > :not(.stage), .stage > *) { @apply opacity-0; transition: none; }
+/* O vídeo cresce até onde a altura deixa. O painel, quando aberto, divide a largura com ele. */
+.sala { @apply mx-auto grid min-h-dvh max-w-[110rem] content-start gap-x-6 gap-y-2 px-3 pt-2 pb-4 md:px-6; }
+.sala > header { @apply lg:col-span-full; }
+.stage { @apply grid content-start justify-items-center gap-3; --w: min(100%, max((100dvh - 18rem) * 16 / 9, 36rem)); }
+.stage-video { @apply aspect-video min-h-[200px] bg-black; width: var(--w); }
+.stage-video iframe { @apply block size-full; }
+@media (width >= 64rem) { .sala:has(.painel) { grid-template-columns: minmax(0, 1fr) 21rem; } }
+.painel { @apply relative self-start rounded-[1.75rem] p-5; background: #17181b; box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 #ffffff1f; animation: surge .6s cubic-bezier(.16, 1, .3, 1) backwards; }
+.fechar { @apply absolute top-3 right-3 z-1; }
+
+.controles { @apply grid grid-cols-2 gap-x-3 gap-y-3; width: min(100%, max(var(--w), 46rem)); }
+.mesa { @apply order-last col-span-2 grid content-start gap-2; }
+@media (width >= 48rem) { .controles { grid-template-columns: 10rem minmax(0, 1fr) 10rem; } .mesa { @apply order-none col-span-1 col-start-2 row-start-1 mx-auto w-full max-w-2xl; } .lugar:last-child { @apply col-start-3 row-start-1; } }
+.barra { @apply grid rounded-[1.75rem] px-4 pt-1.5 pb-3; background: #1b1c20e6; box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 #ffffff26, 0 18px 50px #0009; }
+.barra .btn { background-color: transparent; box-shadow: none; }
+.barra .btn:hover { background-color: var(--hover); }
+/* Transporte no centro, tela cheia na ponta. */
+.botoes { @apply grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center justify-items-center; }
+.botoes > :first-child { @apply col-start-2; }
+.icone { @apply grid size-11 cursor-pointer place-items-center rounded-full transition-[scale,background-color] duration-300 hover:scale-105 hover:bg-(--hover) active:scale-90 disabled:pointer-events-none disabled:opacity-45; }
+.icone svg { @apply size-6.5; }
+.icone-main { @apply size-14 hover:bg-(--main); background: var(--main); color: var(--on); }
+.icone-main svg { @apply size-7; }
+.lugar { @apply grid content-start gap-0.5 text-center; overflow-wrap: anywhere; }
+.lugar > [data-lugar] { height: clamp(5.5rem, 15dvh, 7.5rem); }
+:root[data-cena='parada'] .lugar > [data-lugar] { @apply hidden; }
+
+/* Barra de tempo fina, com área de toque alta. --p é a parte já vista. */
+.tempo { @apply h-9 w-full min-w-0 cursor-pointer appearance-none bg-transparent disabled:cursor-default disabled:opacity-50; --trilho: linear-gradient(90deg, var(--main) var(--p), #ffffff3d var(--p)); }
+.tempo::-webkit-slider-runnable-track { @apply h-1.5 rounded-full; background: var(--trilho); }
+.tempo::-webkit-slider-thumb { @apply -mt-1.5 size-4.5 appearance-none rounded-full; background: var(--main); }
+.tempo::-moz-range-track { @apply h-1.5 rounded-full; background: var(--trilho); }
+.tempo::-moz-range-thumb { @apply size-4.5 rounded-full border-0; background: var(--main); }
+
+/* Tela cheia: a faixa de 10 px embaixo do vídeo abre os controles com o mouse, o toque ou o teclado. */
+.stage:fullscreen { @apply flex flex-col gap-0; background: #000; }
+.stage:fullscreen .stage-video { @apply aspect-auto min-h-0 w-full flex-1; }
+.stage:fullscreen .stage-controls { @apply block w-full overflow-hidden px-6; height: 10px; }
+.stage:fullscreen .stage-controls:is([data-open='true'], :has(:focus-visible)) { @apply h-auto py-3; }
+.stage:fullscreen .lugar { @apply hidden; }
+.stage:fullscreen .mesa { @apply mx-auto max-w-3xl; }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { :root:not([data-plano='sala']) { --glass: #fff; } }

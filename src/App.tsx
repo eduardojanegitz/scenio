@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Cena } from './cena/Cena.tsx';
 import { ROOM_CODE } from '../shared/protocol.ts';
 import { Home } from './screens/Home.tsx';
 import { RoomEntry } from './screens/RoomEntry.tsx';
@@ -7,7 +8,9 @@ import { Notice } from './screens/Notice.tsx';
 
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
 
-export function App() {
+export const App = () => <><Cena /><Page /></>;
+
+function Page() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => {
     const update = () => setPath(location.pathname);

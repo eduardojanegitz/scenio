@@ -59,7 +59,8 @@ export class YouTubePlayer implements Player {
     this.ready = new Promise((resolve) => {
       this.yt = new window.YT!.Player!(element, {
         width: '100%', height: '100%',
-        playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+        // Com a nossa tela cheia, que mantém avisos e controles da sala, o botão do YouTube sobra. No iPhone só existe o dele.
+        playerVars: { playsinline: 1, rel: 0, fs: document.fullscreenEnabled ? 0 : 1, origin: location.origin },
         events: {
           onReady: () => resolve(),
           onStateChange: (e: { data: number }) => this.changed(e.data),

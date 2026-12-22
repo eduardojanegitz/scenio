@@ -17,15 +17,16 @@ export function Invite({ code }: { code: string }) {
   }
   return (
     <section className="grid gap-3">
-      <h2 className="font-semibold">Convide alguém</h2>
+      <h2 className="pr-12 text-2xl">Falta uma pessoa</h2>
+      <p className="soft">Aponte a câmera do celular ou envie o link.</p>
+      {qr && <img className="my-1 justify-self-center rounded-3xl" src={qr} width={176} height={176} alt="QR Code do convite" />}
       <input ref={field} className="field text-sm" readOnly value={url} aria-label="Link do convite" onFocus={(e) => e.target.select()} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn" onClick={copy}>Copiar convite</button>
-        {'share' in navigator && <button className="btn" onClick={() => void navigator.share({ title: 'Assista comigo no scen.io', url }).catch(() => {})}>Compartilhar</button>}
+        <button className="btn-main flex-1" onClick={copy}>Copiar convite</button>
+        {'share' in navigator && <button className="btn min-h-12 flex-1" onClick={() => void navigator.share({ title: 'Assista comigo no scen.io', url }).catch(() => {})}>Compartilhar</button>}
       </div>
       <p role="status" className="text-sm empty:hidden">{note}</p>
-      {qr && <img src={qr} width={176} height={176} alt="QR Code do convite" />}
-      <p className="text-sm text-neutral-600">Quem tiver este link pode entrar enquanto houver lugar.</p>
+      <p className="text-sm soft">Quem tiver este link pode entrar enquanto houver lugar.</p>
     </section>
   );
 }

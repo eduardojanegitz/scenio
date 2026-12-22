@@ -138,9 +138,9 @@ A entrega 1 não exige conta nenhuma. Para a 2, você cria as contas da Vercel, 
 
 ## 13. Pendências
 
-- Nome: `scen.io` está registrado por terceiros e existe o concorrente **Scener**, de nome muito parecido. Decidir **antes da entrega 3**.
+- Nome: `scen.io` está registrado por terceiros e existe o concorrente **Scener**, de nome muito parecido. Decidir **antes de fechar o logo da entrega 3** (direções em `docs/IDENTIDADE.md`).
 - Ambição comercial: não bloqueia as entregas 1 e 2; muda o plano da Vercel.
-- Não testados: anúncio em um só aparelho, sessão longa e quedas no iPhone, internet real, Netflix real.
+- Não testados: anúncio em um só aparelho, sessão longa e quedas no iPhone, Netflix real. Internet: publicada e confirmada pelo usuário no iPhone em 22/12/2026.
 
 ## Fontes
 

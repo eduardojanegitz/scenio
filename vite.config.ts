@@ -30,6 +30,7 @@ export default defineConfig(({ command }) => ({
   plugins: [react(), tailwind(), deviceLog()],
   // "localhost" não abre no celular: em desenvolvimento, o convite usa o endereço da rede.
   define: { __LAN_ORIGIN__: JSON.stringify(command === 'serve' && lan ? `http://${lan}:${port}` : null) },
+  build: { assetsInlineLimit: 0 }, // a política de segurança do site só aceita letras servidas como arquivo
   server: { host: true, port, strictPort: true, proxy: { '/api': { target: rooms, ws: true } }, watch: { ignored: ['**/poc/**', '**/logs/**', '**/.wrangler/**', '**/test-results/**'] } },
   test: { include: ['tests/*.test.ts'] },
 }));

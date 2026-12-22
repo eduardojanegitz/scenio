@@ -1,6 +1,6 @@
 # Publicação
 
-**Situação:** preparada e ensaiada neste computador. Nada foi publicado.
+**Situação:** no ar desde 22/12/2026. Um envio para a `main` atualiza o site; as salas são publicadas à parte.
 
 | Parte | Onde | Como |
 |---|---|---|

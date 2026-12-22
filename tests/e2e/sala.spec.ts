@@ -47,6 +47,8 @@ async function together(a: Page, b: Page, paused: boolean, limit = 12_000) {
 async function playing(browser: Browser) {
   const r = await room(browser);
   await Promise.all([ready(r.a), ready(r.b)]);
+  // Na preparação os dois vídeos também andam por um instante: só vale depois que a sala começou.
+  await expect.poll(() => r.a.evaluate(() => (window as any).scenio.view.state.started as boolean), { timeout: 45_000 }).toBe(true);
   await together(r.a, r.b, false, 45_000);
   return r;
 }
@@ -130,7 +132,7 @@ test('queda de rede curta e longa', async ({ browser }) => {
 
 test('trocar o vídeo, vídeo inexistente e link inválido', async ({ browser }) => {
   const { a, b } = await playing(browser);
-  const change = async (p: Page, link: string) => { await p.getByLabel('Trocar o vídeo').fill(link); await p.getByRole('button', { name: 'Trocar para os dois' }).click(); };
+  const change = async (p: Page, link: string) => { const field = p.getByLabel('Link do YouTube'); if (!(await field.isVisible())) await p.getByRole('button', { name: 'Trocar vídeo' }).click(); await field.fill(link); await p.getByRole('button', { name: 'Trocar para os dois' }).click(); };
   await change(b, 'isto não é um link');
   await expect(b.getByText('Não reconheci esse link do YouTube.')).toBeVisible();
   await change(b, MISSING);
@@ -155,4 +157,28 @@ test('convite inexistente, sala cheia e aba repetida', async ({ browser }) => {
   await copy.goto(new URL(invite).pathname);
   await expect(b.getByText('A sala foi aberta em outra aba')).toBeVisible();
   await expect(copy.getByRole('button', { name: 'Estou pronto' })).toBeEnabled({ timeout: 20_000 });
+});
+
+test('tela cheia: vídeo ocupa tudo, controles não o cobrem e a sala segue junta', async ({ browser }) => {
+  const { a, b } = await playing(browser);
+  const boxes = () => a.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(); const v = r('.stage-video'), c = r('.stage-controls'); return { full: !!document.fullscreenElement, video: v.height, end: v.bottom, controls: c.top, height: c.height, bottom: c.bottom, screen: innerHeight }; });
+  await a.getByRole('button', { name: 'Tela cheia' }).click();
+  await a.mouse.move(300, 100);
+  await a.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect.poll(async () => { const x = await boxes(); return x.full && x.video >= x.screen - 11; }).toBe(true);
+  await together(a, b, false);
+  await b.getByRole('button', { name: 'Pausar' }).click(); // a outra pessoa pausa: os controles aparecem
+  await together(a, b, true);
+  await a.screenshot({ path: 'test-results/tela-cheia.png' });
+  let x = await boxes();
+  expect(x.height).toBeGreaterThan(80); expect(x.controls).toBeGreaterThanOrEqual(x.end - 1); expect(x.bottom).toBeLessThanOrEqual(x.screen + 1);
+  await a.getByRole('button', { name: 'Tocar' }).click();
+  await together(a, b, false);
+  await a.mouse.move(300, 100);
+  await a.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect.poll(async () => (await boxes()).height).toBeLessThanOrEqual(11);
+  x = await boxes(); await a.mouse.move(300, x.screen - 4); // encostar embaixo traz os controles de volta
+  await a.getByRole('button', { name: 'Sair da tela cheia' }).click();
+  await expect.poll(async () => (await boxes()).full).toBe(false);
+  await together(a, b, false);
 });

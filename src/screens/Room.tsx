@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type RefObject } from 'react';
 import type { Peer } from '../../shared/protocol.ts';
+import { poseOf, useScene } from '../cena/cena.ts';
 import { Session, type View } from '../engine/session.ts';
 import { videoIdFrom } from '../engine/youtube-player.ts';
+import { Logo } from './Estudio.tsx';
+import { IconButton } from './Icon.tsx';
 import { Invite } from './Invite.tsx';
 import { Notice } from './Notice.tsx';
 
@@ -10,7 +13,8 @@ const list = (names: string[]) => new Intl.ListFormat('pt-BR').format(names);
 
 export function Room({ code, name }: { code: string; name: string }) {
   const [session, setSession] = useState<Session | null>(null);
-  const screen = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<Panel>();
+  const screen = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), full = useFullscreen(stage);
   useEffect(() => {
     const s = new Session(code, name), mount = document.createElement('div');
     screen.current!.replaceChildren(mount); // o YouTube troca este elemento por um iframe, fora do controle do React
@@ -19,15 +23,36 @@ export function Room({ code, name }: { code: string; name: string }) {
     return () => s.stop();
   }, [code, name]);
   return (
-    <main className="mx-auto grid max-w-7xl gap-4 p-3 md:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <main className="sala">
       <h1 className="sr-only">Sala do scen.io</h1>
-      <div className="grid content-start gap-4">
-        <div ref={screen} className="aspect-video min-h-[200px] w-full bg-neutral-900 [&_iframe]:block [&_iframe]:size-full" />
-        {session && <Stage session={session} />}
+      <header className="flex min-h-11 items-center justify-between"><Logo />{session && <button className="btn text-sm" aria-expanded={panel === 'video'} onClick={() => setPanel(panel === 'video' ? null : 'video')}>Trocar vídeo</button>}</header>
+      <div ref={stage} className="stage">
+        <div ref={screen} data-tela className="stage-video" />
+        {session && <Stage session={session} full={full} panel={panel} setPanel={setPanel} />}
       </div>
-      {session && <Side session={session} code={code} />}
+      {session && <Side session={session} code={code} panel={panel} setPanel={setPanel} />}
     </main>
   );
+}
+/** Painel ao lado do vídeo. Sem escolha da pessoa (undefined), o convite fica aberto enquanto falta alguém e a sessão não começou. */
+type Panel = 'convite' | 'video' | null | undefined;
+interface PanelProps { panel: Panel; setPanel(p: Panel): void }
+const isAlone = (v: View) => v.peers.length > 0 && v.peers.filter((p) => p.connected).length < 2;
+function shown(v: View, panel: Panel): Panel {
+  if (panel === undefined) return isAlone(v) && !v.state?.started ? 'convite' : null;
+  return panel === 'convite' && !isAlone(v) ? null : panel;
+}
+interface Full { on: boolean; toggle(): void }
+/** Tela cheia do conjunto vídeo + controles. O iPhone não oferece isso: lá vale o botão do próprio YouTube. */
+function useFullscreen(target: RefObject<HTMLElement | null>): Full | null {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const change = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
+  if (!document.fullscreenEnabled) return null;
+  return { on, toggle: () => void (document.fullscreenElement ? document.exitFullscreen() : target.current?.requestFullscreen())?.catch(() => {}) };
 }
 const useView = (session: Session) => useSyncExternalStore(session.subscribe, session.getView);
 
@@ -47,40 +72,64 @@ function status(v: View): string {
   return '';
 }
 
-function Stage({ session }: { session: Session }) {
-  const v = useView(session), [drag, setDrag] = useState<number | null>(null);
+function Stage({ session, full, panel, setPanel }: { session: Session; full: Full | null } & PanelProps) {
+  const v = useView(session), [drag, setDrag] = useState<number | null>(null), [awake, setAwake] = useState(false), sleep = useRef(0);
+  // Por tempo, e não por :hover: ao entrar no player do YouTube, o navegador não avisa que o mouse saiu daqui.
+  const wake = () => { setAwake(true); clearTimeout(sleep.current); sleep.current = window.setTimeout(() => setAwake(false), 3000); };
+  useEffect(() => () => clearTimeout(sleep.current), []);
+  useScene(v.refused ? null : { shot: 'sala', seats: [poseOf(v.peers[0]), poseOf(v.peers[1])], quiet: !!v.state?.started || v.phase === 'preparing' });
   if (v.refused === 'missing') return <Overlay title="Esta sala não existe mais" text="As salas são apagadas 24 horas depois que a última pessoa sai." />;
   if (v.refused === 'full') return <Overlay title="Esta sala já está completa" text="Ela é para duas pessoas." />;
   if (v.refused === 'replaced') return <Overlay title="A sala foi aberta em outra aba" text="Continue por lá, ou recarregue esta página para voltar a usar esta." />;
   const playing = !!v.state?.playing, pos = drag ?? v.position, held = !!v.state?.hold;
+  const ended = playing && v.position >= (v.duration || Infinity), invite = isAlone(v) ? () => setPanel(shown(v, panel) === 'convite' ? null : 'convite') : undefined, inviting = shown(v, panel) === 'convite';
   const commit = () => { if (drag !== null) { session.seek(drag); setDrag(null); } };
   return (
-    <section className="grid gap-3" aria-label="Reprodução">
-      {v.phase === 'no-youtube' && <p role="alert" className="text-red-700">Não foi possível carregar o YouTube. Verifique a conexão ou um bloqueador e recarregue a página.</p>}
-      {v.phase === 'failed' && <p role="alert" className="text-red-700">{v.error} Escolham outro vídeo.</p>}
-      <p role="status" className="min-h-6 font-medium">{status(v)}</p>
+    // Em tela cheia o vídeo ocupa tudo enquanto toca; os controles só abrem espaço embaixo dele, nunca por cima.
+    <section className="stage-controls controles" data-open={!playing || held || v.phase !== 'ready' || !v.online || drag !== null || awake} onPointerMove={wake} onPointerDown={wake} aria-label="Reprodução">
+      <Place peer={v.peers[0]} me={v.me} />
+      <div className="mesa">
+      {v.phase === 'no-youtube' && <p role="alert" className="danger">Não foi possível carregar o YouTube. Verifique a conexão ou um bloqueador e recarregue a página.</p>}
+      {v.phase === 'failed' && <p role="alert" className="danger">{v.error} Escolham outro vídeo.</p>}
+      <p role="status" className="min-h-6 leading-snug font-medium text-balance text-center soft">{status(v)}</p>
       {(v.phase === 'waiting-tap' || v.phase === 'loading' || v.phase === 'preparing') &&
-        <button className="btn-main" disabled={v.phase !== 'waiting-tap' || !v.online} onClick={() => void session.prepare()}>{v.phase === 'preparing' ? 'Preparando…' : 'Estou pronto'}</button>}
-      {v.phase === 'ready' && <>
-        <label className="grid gap-1 text-sm tabular-nums">
-          <span className="sr-only">Posição do vídeo</span>
-          <input type="range" min={0} max={Math.max(1, v.duration)} step={1} value={Math.min(pos, v.duration)} disabled={!v.canControl || !v.duration} aria-valuetext={`${clock(pos)} de ${clock(v.duration)}`}
-            onChange={(e) => setDrag(+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} className="h-11 w-full accent-neutral-900" />
-          <span>{clock(pos)} / {clock(v.duration)}</span>
-        </label>
-        <div className="flex flex-wrap gap-2">
-          {held ? <>
+        <button className="btn-main min-w-56 justify-self-center" disabled={v.phase !== 'waiting-tap' || !v.online} onClick={() => void session.prepare()}>{v.phase === 'preparing' ? 'Preparando…' : 'Estou pronto'}</button>}
+      {v.phase === 'ready' && <div className="barra">
+        <div className="flex items-center gap-3 text-sm tabular-nums soft">
+          <span className="min-w-10 text-right">{clock(pos)}</span>
+          <input type="range" min={0} max={Math.max(1, v.duration)} step={1} value={Math.min(pos, v.duration)} disabled={!v.canControl || !v.duration} aria-label="Posição do vídeo" aria-valuetext={`${clock(pos)} de ${clock(v.duration)}`}
+            onChange={(e) => setDrag(+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ '--p': `${v.duration ? Math.min(100, pos / v.duration * 100) : 0}%` } as CSSProperties} className="tempo" />
+          <span className="min-w-10">{clock(v.duration)}</span>
+        </div>
+        <div className="botoes">
+          {held ? <div className="flex flex-wrap justify-center gap-1">
             <button className="btn-main" disabled={!v.canControl || v.state!.hold!.includes(v.me ?? '')} onClick={() => session.play()}>Continuar sem esperar</button>
             <button className="btn" disabled={!v.canControl} onClick={() => session.pause()}>Manter pausado</button>
-          </> : <button className="btn-main min-w-28" disabled={!v.canControl} onClick={() => (playing && v.position < (v.duration || Infinity) ? session.pause() : session.play())}>{playing && v.position < (v.duration || Infinity) ? 'Pausar' : 'Tocar'}</button>}
-          <button className="btn" disabled={!v.canControl} onClick={() => session.seek(Math.max(0, v.position - 10))}>Voltar 10 s</button>
-          <button className="btn" disabled={!v.canControl} onClick={() => session.seek(v.position + 10)}>Avançar 10 s</button>
+          </div> : <div className="flex items-center gap-3">
+            <IconButton icon="voltar" label="Voltar 10 s" disabled={!v.canControl} onClick={() => session.seek(Math.max(0, v.position - 10))} />
+            <IconButton icon={playing && !ended ? 'pausar' : 'tocar'} label={playing && !ended ? 'Pausar' : 'Tocar'} main disabled={!v.canControl} onClick={() => (playing && !ended ? session.pause() : session.play())} />
+            <IconButton icon="avancar" label="Avançar 10 s" disabled={!v.canControl} onClick={() => session.seek(v.position + 10)} />
+          </div>}
+          {full && <IconButton icon={full.on ? 'reduzir' : 'ampliar'} label={full.on ? 'Sair da tela cheia' : 'Tela cheia'} onClick={full.toggle} />}
         </div>
-      </>}
+      </div>}
+      </div>
+      <Place peer={v.peers[1]} me={v.me} invite={invite} inviting={inviting} />
     </section>
   );
 }
-const Overlay = (p: { title: string; text: string }) => <div className="fixed inset-0 z-10 bg-white"><Notice {...p} /></div>;
+/** Lugar de cada pessoa: a poltrona em 3D e, embaixo, quem é e como está. */
+function Place({ peer, me, invite, inviting }: { peer?: Peer; me: string | null; invite?: () => void; inviting?: boolean }) {
+  return (
+    <div className="lugar">
+      <div data-lugar aria-hidden="true" />
+      <p className="leading-tight font-medium">{peer ? `${peer.name}${peer.pid === me ? ' (você)' : ''}` : 'Lugar guardado'}</p>
+      {peer && <p className="text-sm leading-tight soft">{describe(peer)}</p>}
+      {invite && <button className="btn mt-1 justify-self-center text-sm" aria-expanded={inviting} onClick={invite}>Convidar</button>}
+    </div>
+  );
+}
+const Overlay = (p: { title: string; text: string }) => <div className="fixed inset-0 z-10 overflow-auto bg-(--bg)"><Notice {...p} /></div>;
 
 function describe(p: Peer) {
   if (!p.connected) return 'saiu';
@@ -89,31 +138,27 @@ function describe(p: Peer) {
   return p.situation === 'stalled' ? 'carregando ou em anúncio' : p.situation === 'away' ? 'fora da página' : 'pronto';
 }
 
-function Side({ session, code }: { session: Session; code: string }) {
-  const v = useView(session), [link, setLink] = useState(''), [error, setError] = useState('');
-  const alone = v.peers.filter((p) => p.connected).length < 2;
+function Side({ session, code, panel, setPanel }: { session: Session; code: string } & PanelProps) {
+  const v = useView(session), [link, setLink] = useState(''), [error, setError] = useState(''), open = shown(v, panel);
+  if (!open || v.refused) return null;
   function change(e: FormEvent) {
     e.preventDefault();
     const id = videoIdFrom(link);
     if (!id) return setError('Não reconheci esse link do YouTube.');
-    session.changeVideo(id); setLink(''); setError('');
+    session.changeVideo(id); setLink(''); setError(''); setPanel(undefined);
   }
   return (
-    <aside className="grid content-start gap-6">
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Na sala</h2>
-        <ul className="grid gap-1">
-          {v.peers.map((p) => <li key={p.pid} className="flex flex-wrap justify-between gap-x-3"><span className="min-w-0 break-words">{p.name}{p.pid === v.me && ' (você)'}</span><span className="text-neutral-600">{describe(p)}</span></li>)}
-        </ul>
-      </section>
-      {alone && <Invite code={code} />}
-      <form className="grid gap-2" onSubmit={change} noValidate>
-        <label className="grid gap-1.5 font-semibold">Trocar o vídeo
-          <input className="field font-normal" value={link} onChange={(e) => { setLink(e.target.value); setError(''); }} inputMode="url" autoComplete="off" placeholder="Link do YouTube" aria-invalid={!!error} aria-describedby="erro-troca" />
-        </label>
-        <p id="erro-troca" role="alert" className="text-red-700 empty:hidden">{error}</p>
-        <button className="btn" disabled={!v.online || !link.trim()}>Trocar para os dois</button>
-      </form>
+    <aside key={open} className="painel" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
+      <div className="fechar"><IconButton icon="fechar" label="Fechar painel" onClick={() => setPanel(null)} /></div>
+      {open === 'convite' ? <Invite code={code} /> : (
+        <form className="grid gap-3" onSubmit={change} noValidate>
+          <h2 className="pr-12 text-2xl">Trocar o vídeo</h2>
+          <p className="soft">O novo vídeo abre para as duas pessoas.</p>
+          <input className="field" value={link} onChange={(e) => { setLink(e.target.value); setError(''); }} inputMode="url" autoComplete="off" autoFocus aria-label="Link do YouTube" placeholder="Cole um link do YouTube" aria-invalid={!!error} aria-describedby="erro-troca" />
+          <p id="erro-troca" role="alert" className="danger empty:hidden">{error}</p>
+          <button className="btn-main" disabled={!v.online || !link.trim()}>Trocar para os dois</button>
+        </form>
+      )}
     </aside>
   );
 }

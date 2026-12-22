@@ -2,7 +2,7 @@
 
 Duas pessoas assistem ao mesmo vídeo do YouTube em sincronia, cada uma no seu aparelho.
 
-**Situação:** entrega 1 do [Product Blueprint](docs/PRODUCT_BLUEPRINT.md) construída e testada em rede local. Ainda não publicada. O visual é neutro e provisório.
+**Situação:** entrega 1 do [Product Blueprint](docs/PRODUCT_BLUEPRINT.md) construída e testada em rede local. Publicada na entrega 2. A identidade [Estúdio](docs/IDENTIDADE.md) está aplicada; falta testá-la em um iPhone real.
 
 ## Rodar
 
@@ -21,6 +21,7 @@ Nenhuma conta é necessária. Os aparelhos registram medidas em `logs/`, só em 
 | `shared/` | Regras da sala, da sincronia e contrato das mensagens. Sem rede nem tela |
 | `worker/` | Servidor de salas (Cloudflare Workers + Durable Objects) |
 | `src/engine/` | Conexão, motor de sincronia e adaptador do YouTube |
+| `src/cena/` | Estúdio em 3D que fica atrás das telas |
 | `src/screens/` | Telas |
 | `tests/` | Regras (`npm test`) e fluxo em dois navegadores com YouTube real (`npm run test:e2e`) |
 | `poc/` | Provas de conceito. Não fazem parte do produto |
@@ -41,3 +42,7 @@ Nenhuma conta é necessária. Os aparelhos registram medidas em `logs/`, só em 
 - No celular, sair da página para o vídeo, então a sala espera. No computador o vídeo continua em outra aba, então a sala também continua.
 - Quem assiste sozinho não é pausado pela própria travada.
 - Publicação: veja [docs/PUBLICACAO.md](docs/PUBLICACAO.md).
+
+## Tela cheia
+
+O botão **Tela cheia** amplia o vídeo com os controles da sala. Enquanto o vídeo toca, ele ocupa a tela toda, menos uma faixa de 10 px embaixo; encostar nela traz os controles, que somem 3 s depois. Pausa e espera também os trazem. Eles abrem espaço embaixo do vídeo e nunca o cobrem. O iPhone não oferece esse recurso para páginas: lá vale o botão de tela cheia do próprio YouTube, ainda não testado em aparelho real.
