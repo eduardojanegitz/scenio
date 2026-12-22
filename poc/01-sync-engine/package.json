@@ -1,0 +1,18 @@
+{
+  "name": "scenio-poc-01-sync-engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "video": "node tools/make-video.mjs",
+    "test": "node --test test/engine.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "mp4-muxer": "^5.2.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}

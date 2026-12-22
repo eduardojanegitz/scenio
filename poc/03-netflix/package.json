@@ -1,0 +1,17 @@
+{
+  "name": "scenio-poc-03-netflix",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node server.mjs",
+    "test:browser": "node build.mjs && node test/browser.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}

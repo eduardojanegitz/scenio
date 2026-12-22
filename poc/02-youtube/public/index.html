@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoC 2: YouTube</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:12px;color:#111;background:#fff}
+  #screen{width:100%;aspect-ratio:16/9;min-height:200px;background:#111} #screen iframe{display:block}
+  button{font:inherit;padding:10px 14px;margin:8px 4px 0 0;min-height:44px} #ready{width:100%;font-weight:bold}
+  input{font:inherit;width:100%;box-sizing:border-box;min-height:44px} #info{font-family:monospace;font-size:14px;white-space:pre-wrap}
+  td{border:1px solid #bbb;padding:6px} table{border-collapse:collapse;width:100%} #notice{font-weight:bold;min-height:1.5em}
+</style>
+<h1 style="font-size:20px">PoC 2: YouTube</h1>
+<p>Página técnica e descartável, sem relação com o visual do produto.</p>
+<div id="screen"><div id="yt"></div></div>
+<p id="notice" role="status">Carregando o YouTube…</p>
+<button id="ready" disabled>Estou pronto</button>
+<p>Depois, use os controles do próprio vídeo: tocar, pausar e arrastar a barra.</p>
+<form id="form"><label>Link do YouTube <input id="link" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label><button>Trocar o vídeo da sala</button></form>
+<button id="test" disabled>Teste automático (cerca de 5 min)</button>
+<p id="progress" role="status"></p><p id="info"></p><div id="report"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script type="module">
+import { RoomClient } from '/room-client.mjs';
+import { YouTubePlayer, videoIdFrom } from '/youtube-player.mjs';
+import { positionAt } from '/engine/core.mjs';
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const notice = (t) => { $('notice').textContent = t; };
+for (let i = 0; !window.YT?.Player; i++) { if (i === 150) notice('Não foi possível carregar o YouTube. Verifique a conexão ou bloqueadores.'); await wait(100); }
+
+const ua = navigator.userAgent, device = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : 'Computador';
+const name = new URLSearchParams(location.search).get('nome') || `${device} ${Math.random().toString(36).slice(2, 5)}`;
+let client, peers = [], situations = new Map(), mine = '', rehearsal = 0;
+const diag = (text) => client?.send({ t: 'diag', text: `${text} | t=${player.raw().toFixed(2)} estado=${player.state} quer=${player.wanted} duração=${player.duration.toFixed(1)}` });
+const player = window.player = new YouTubePlayer({
+  element: 'yt', onDiag: (t) => diag(t),
+  onCued: () => { if (!client.ready && !client.failed) { $('ready').disabled = false; if ($('ready').textContent !== 'Tentar de novo') notice(''); } },
+  onNative: () => client.nativeChange(document.hidden),
+  onSeek: (pos) => { if (client.ready && !client.plan && !client.launching) { diag(`avanço nos controles para ${pos.toFixed(1)}`); client.command('seek', pos, 'nativo'); } },
+  onError: (code, text) => {
+    if (code === 5) { // falha passageira do player: prepara o mesmo vídeo outra vez
+      client.ready = false; client.started = false; client.plan = null; client.motion = null; rehearsal++;
+      $('ready').hidden = false; $('ready').disabled = true; $('ready').textContent = 'Tentar de novo';
+      player.load(client.state?.video ?? player.video, client.state?.pos ?? 0);
+      notice('O player do YouTube falhou neste aparelho.'); tell('com falha no player');
+      return;
+    }
+    client.failed = text; client.ready = false; rehearsal++; $('ready').hidden = false; $('ready').disabled = true; $('ready').textContent = 'Estou pronto'; notice(`${text} Escolha outro vídeo.`); tell(text); },
+  onBlocked: () => notice('O navegador pediu um toque: aperte o play no próprio vídeo.'),
+});
+await player.ready;
+
+client = window.client = new RoomClient({
+  player, name, openSocket: () => new WebSocket(`ws://${location.host}`), onUpdate: draw, onDiag: diag,
+  onMessage(m) {
+    if (m.t === 'peers') { peers = m.peers; for (const id of situations.keys()) if (!peers.some((p) => p.id === id)) situations.delete(id); }
+    if (m.t === 'situation') situations.set(m.id, m.text);
+    if (m.t === 'progress') $('progress').textContent = m.text;
+    if (m.t === 'report') showReport(m);
+    draw();
+  },
+});
+client.costlyRate = device === 'iPhone/iPad'; // medido no aparelho real; nos demais o motor descobre sozinho
+client.onVideo = () => {
+  rehearsal++; mine = ''; tell('');
+  $('ready').hidden = false; $('ready').disabled = true; $('ready').textContent = 'Estou pronto'; notice('Carregando o vídeo…');
+};
+function tell(text) { if (text !== mine) { mine = text; client.send({ t: 'situation', text }); } }
+
+$('ready').onclick = async () => {
+  // O ensaio libera a reprodução, mede o aparelho e já absorve o anúncio inicial, se houver.
+  const mineRun = ++rehearsal, valid = () => mineRun === rehearsal;
+  $('ready').disabled = true; $('ready').textContent = 'Preparando…'; notice('');
+  const rehearse = async () => {
+    const from = player.position(), asked = performance.now();
+    player.play();
+    // No iPhone a API adianta a posição enquanto ainda carrega: só vale quando está mesmo tocando.
+    while (valid() && !(player.state === 1 && player.raw() - from >= 0.1)) {
+      const t = performance.now() - asked;
+      if (t > 5000) notice('Se aparecer um anúncio, espere terminar. Se nada acontecer, aperte o play no próprio vídeo.');
+      await wait(20);
+    }
+    const cost = performance.now() - asked - (player.raw() - from) * 1000;
+    player.pause();
+    return cost;
+  };
+  const first = await rehearse();
+  if (!valid()) return;
+  await wait(400);
+  const cost = await rehearse();
+  if (!valid()) return;
+  await wait(400);
+  if (cost > 0) { client.startLead = Math.min(2500, cost); (client.known ??= {}).startLead = true; }
+  client.blocked = false; client.ready = true; client.epoch = null;
+  diag(`pronto (1º início ${first.toFixed(0)} ms, 2º ${cost.toFixed(0)} ms): ${ua}`);
+  notice(''); tell(''); $('ready').hidden = true;
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+};
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  const id = videoIdFrom($('link').value);
+  if (!id) return notice('Não reconheci esse link do YouTube.');
+  client.send({ t: 'video', id }); $('link').value = '';
+};
+$('test').onclick = () => client.send({ t: 'runTest' });
+
+function draw() {
+  const s = client.state, others = peers.filter((p) => p.id !== client.id);
+  $('info').textContent = `Você: ${name}\nConexão: ${client.online ? 'ativa' : 'sem conexão'}   Ida e volta: ${client.clock.rtt.toFixed(0)} ms\n`
+    + `Outro dispositivo: ${others.map((p) => `${p.name} (${situations.get(p.id) || (p.ready ? 'pronto' : 'aguardando')})`).join(', ') || 'nenhum'}\n`
+    + (s ? `Sala: ${s.playing ? 'tocando' : 'pausada'}, versão ${s.version}\nDiferença para a sala: ${client.ready ? (client.drift * 1000).toFixed(0) + ' ms' : 'só depois do "Estou pronto"'}   Velocidade: ${client.rate}` : 'Entrando na sala…');
+  $('test').disabled = !(client.online && peers.length === 2 && peers.every((p) => p.ready));
+}
+function showReport({ report, file }) {
+  $('progress').textContent = report.pass ? 'Teste concluído: todos os critérios atendidos.' : 'Teste concluído: há critérios não atendidos.';
+  const t = document.createElement('table');
+  for (const c of report.checks) { const r = t.insertRow(); for (const x of [c.pass ? 'Passou' : 'Falhou', c.name, c.value]) r.insertCell().textContent = x; }
+  $('report').replaceChildren(t, Object.assign(document.createElement('p'), { textContent: `Arquivo: ${file}` }));
+}
+let stuckSince = null;
+setInterval(() => {
+  if (client.failed || !client.ready) return;
+  const stuck = player.stalled;
+  stuckSince = stuck ? stuckSince ?? performance.now() : null;
+  const text = stuck && performance.now() - stuckSince > 1500 ? 'carregando ou em anúncio' : '';
+  if (text !== mine) diag(text || 'voltou a andar');
+  tell(text);
+}, 300);
+setInterval(() => {
+  if (client.state?.playing && client.ready) diag(`medida: diferença=${(client.drift * 1000).toFixed(0)}ms rtt=${client.clock.rtt.toFixed(0)} play=${client.startLead.toFixed(0)} busca=${client.seekCost.toFixed(0)} salto=${client.jumpCost.toFixed(0)} vel=${client.rate} travado=${player.stalled}`);
+}, 1000);
+document.addEventListener('visibilitychange', () => diag(document.hidden ? 'página escondida' : 'página visível'));
+client.start();
+</script>
+</html>

@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "scen.io PoC 3 (teste local)",
+  "version": "0.0.1",
+  "description": "Prova de conceito: sincroniza tocar, pausar e avançar entre dois computadores.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://www.netflix.com/*"], "js": ["bridge.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://www.netflix.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}

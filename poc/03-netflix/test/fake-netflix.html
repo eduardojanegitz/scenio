@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Imitação do player (teste)</title>
+<body style="margin:0;background:#000"><video src="/fake/video.mp4" style="width:100%" muted></video>
+<script>
+  // Imita o que se conhece do player: avançar só pela função interna; mexer em currentTime dá erro.
+  const v = document.querySelector('video'), d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+  const q = new URLSearchParams(location.search), before = +(q.get('antes') ?? 250), after = +(q.get('depois') ?? 0); // demoras do player em cada avanço
+  let allowed = false; window.seeks = 0; window.last = -Infinity;
+  v.addEventListener('seeking', () => { if (!allowed) fail('M7375'); });
+  function fail(code) { const e = document.createElement('div'); e.dataset.uia = 'error-page'; e.textContent = 'Erro ' + code; document.body.append(e); }
+  const player = {
+    seek(ms) { // a Netflix para por um instante, busca e volta ao que estava
+      seeks++; if (performance.now() - last < 500) fail('M7375'); last = performance.now();
+      const playing = !v.paused; allowed = true; v.pause();
+      setTimeout(() => { d.set.call(v, ms / 1000); v.addEventListener('seeked', () => { allowed = false; if (playing) setTimeout(() => v.play(), after); }, { once: true }); }, before);
+    },
+    getCurrentTime: () => Math.round(v.currentTime * 1000), getDuration: () => Math.round(v.duration * 1000),
+  };
+  if (!location.search.includes('semapi')) window.netflix = { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer: { getAllPlayerSessionIds: () => ['motion-1', 'watch-2'], getVideoPlayerBySessionId: (id) => id === 'watch-2' ? player : null } }) } } } };
+  addEventListener('keydown', (e) => { if (e.key === ' ') v.paused ? v.play() : v.pause(); if (e.key === 'ArrowRight') player.seek((v.currentTime + 30) * 1000); if (e.key === 'ArrowLeft') player.seek((v.currentTime - 10) * 1000); });
+</script>

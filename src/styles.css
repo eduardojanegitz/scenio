@@ -1,0 +1,10 @@
+/* Visual neutro e provisório: a identidade será escolhida na entrega 3. */
+@import 'tailwindcss';
+@layer base {
+  :root { color-scheme: light; }
+  body { @apply bg-white text-neutral-900 antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-blue-700; }
+}
+@utility btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-neutral-400 bg-white px-4 font-medium hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-main { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-neutral-900 px-5 font-medium text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50; }
+@utility field { @apply min-h-11 w-full min-w-0 rounded-md border border-neutral-400 bg-white px-3 text-base; }

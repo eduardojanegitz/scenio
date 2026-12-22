@@ -1,0 +1,4 @@
+node_modules/
+public/video.mp4
+results/*.png
+results/*.log

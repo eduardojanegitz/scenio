@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoC 1: motor de sincronia</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:12px;color:#111;background:#fff}
+  video{width:100%;background:#111;display:block}
+  button{font:inherit;padding:10px 14px;margin:8px 4px 0 0;min-height:44px}
+  input{width:100%;height:36px} #info{font-family:monospace;font-size:14px;white-space:pre-wrap}
+  #ready{width:100%;font-weight:bold} td,th{border:1px solid #bbb;padding:6px;text-align:left} table{border-collapse:collapse;width:100%}
+</style>
+<h1 style="font-size:20px">PoC 1: motor de sincronia</h1>
+<p>Página técnica e descartável, sem relação com o visual do produto.</p>
+<video id="v" src="/video.mp4" playsinline preload="auto" disablepictureinpicture></video>
+<button id="ready">Estou pronto</button>
+<div id="controls" hidden>
+  <button data-k="play">Tocar</button><button data-k="pause">Pausar</button>
+  <button data-j="-10">Voltar 10 s</button><button data-j="10">Avançar 10 s</button>
+  <label>Posição <input id="bar" type="range" min="0" max="720" step="1" value="0"></label>
+  <button id="drop">Derrubar minha rede por 10 s</button>
+  <button id="quick">Teste rápido (cerca de 4 min)</button><button id="full">Teste completo (cerca de 13 min)</button>
+</div>
+<p id="progress" role="status"></p><p id="info"></p><div id="report"></div>
+<script type="module">
+import { SyncClient } from '/sync-client.mjs';
+import { positionAt } from '/core.mjs';
+const $ = (id) => document.getElementById(id), v = $('v');
+let frame = null;
+if (v.requestVideoFrameCallback) {
+  const onFrame = (_, m) => { frame = { pos: m.mediaTime, at: m.expectedDisplayTime, source: 'quadro' }; v.requestVideoFrameCallback(onFrame); };
+  v.requestVideoFrameCallback(onFrame);
+}
+const player = {
+  get paused() { return v.paused; }, // Não use readyState aqui: há celulares que só carregam dados DEPOIS do play, e esperar por eles trava tudo.
+  get seeking() { return v.seeking; }, get stalled() { return !v.paused && v.readyState < 3; }, get hidden() { return document.hidden; },
+  get ended() { return v.ended; },
+  position: () => v.currentTime, play: () => v.play(), pause: () => v.pause(),
+  seek: (s) => { v.currentTime = s; }, setRate: (r) => { v.playbackRate = r; },
+  sample: () => (!v.paused && frame && performance.now() - frame.at < 150 ? frame : { pos: v.currentTime, at: performance.now(), source: 'player' }),
+};
+const ua = navigator.userAgent;
+const device = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : 'Computador';
+const name = new URLSearchParams(location.search).get('nome') || `${device} ${Math.random().toString(36).slice(2, 5)}`;
+let peers = [];
+const diag = (text) => client.send({ t: 'diag', text: `${text} | t=${v.currentTime.toFixed(2)} pausado=${v.paused} buscando=${v.seeking} dados=${v.readyState} rede=${v.networkState} erro=${v.error ? `${v.error.code} ${v.error.message}` : 'nenhum'} velocidade=${v.playbackRate}` });
+const client = window.client = new SyncClient({
+  player, name, openSocket: () => new WebSocket(`ws://${location.host}`), onUpdate: draw, onDiag: diag,
+  onMessage(m) {
+    if (m.t === 'peers') peers = m.peers;
+    if (m.t === 'progress') $('progress').textContent = m.text;
+    if (m.t === 'report') showReport(m);
+    draw();
+  },
+});
+client.costlyRate = device === 'iPhone/iPad'; // medido no aparelho real; nos demais o motor descobre sozinho
+function draw() {
+  const s = client.state, others = peers.filter((p) => p.id !== client.id);
+  $('info').textContent = `Você: ${name}\nConexão: ${client.online ? 'ativa' : 'sem conexão'}   Ida e volta: ${client.clock.rtt.toFixed(0)} ms\n`
+    + `Outro dispositivo: ${others.map((p) => `${p.name} (${p.ready ? 'pronto' : 'aguardando'})`).join(', ') || 'nenhum'}\n`
+    + (s ? `Sala: ${s.playing ? 'tocando' : 'pausada'}, versão ${s.version}\nDiferença para a sala: ${(client.drift * 1000).toFixed(0)} ms   Velocidade: ${client.rate.toFixed(3)}` : 'Entrando na sala…')
+    + `\nVídeo: ${v.error ? `erro ${v.error.code}` : v.paused ? 'parado' : v.readyState < 3 ? 'carregando' : 'andando'}`
+    + (client.blocked ? '\nO navegador bloqueou o início. Toque em "Estou pronto" de novo.' : '');
+  if (s && document.activeElement !== $('bar')) $('bar').value = positionAt(s, client.now());
+  const two = peers.length === 2 && peers.every((p) => p.ready);
+  for (const id of ['quick', 'full']) $(id).disabled = !two || !client.online;
+  if (client.blocked) $('ready').hidden = false;
+}
+function showReport({ report, file }) {
+  $('progress').textContent = report.pass ? 'Teste concluído: todos os critérios atendidos.' : 'Teste concluído: há critérios não atendidos.';
+  const t = document.createElement('table');
+  for (const c of report.checks) { const r = t.insertRow(); for (const x of [c.pass ? 'Passou' : 'Falhou', c.name, c.value]) r.insertCell().textContent = x; }
+  $('report').replaceChildren(t, Object.assign(document.createElement('p'), { textContent: `Arquivo: ${file}` }));
+}
+$('ready').onclick = async () => {
+  // O toque libera a reprodução comandada pela rede.
+  // Dois ensaios: o primeiro inclui carregar o vídeo; o segundo mede quanto o aparelho demora a andar.
+  const rehearse = async () => {
+    const from = v.currentTime, asked = performance.now();
+    await v.play();
+    while (v.currentTime - from < 0.08 && performance.now() - asked < 3000) await new Promise((r) => setTimeout(r, 10));
+    const cost = performance.now() - asked - (v.currentTime - from) * 1000;
+    v.pause();
+    return cost;
+  };
+  $('ready').disabled = true; $('ready').textContent = 'Preparando…';
+  try {
+    await rehearse();
+    await new Promise((r) => setTimeout(r, 200));
+    try { // a medição é opcional: sem ela, o motor aprende no primeiro play
+      client.startLead = Math.max(0, await rehearse());
+      (client.known ??= {}).startLead = true;
+    } catch (e) { v.pause(); diag(`ensaio recusado: ${e.name}`); }
+  } catch (e) {
+    $('ready').disabled = false; $('ready').textContent = 'Estou pronto';
+    diag(`toque recusado: ${e.name}`);
+    $('progress').textContent = `O vídeo não iniciou neste aparelho (${e.name}).`;
+    return;
+  }
+  $('ready').disabled = false; $('ready').textContent = 'Estou pronto';
+  diag(`pronto (sai do lugar em ${client.startLead.toFixed(0)} ms): ${navigator.userAgent}`);
+  client.blocked = false; client.ready = true; client.epoch = null; // reaplica o estado atual
+  $('ready').hidden = true; $('controls').hidden = false;
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+  draw();
+};
+document.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => client.command(b.dataset.k));
+document.querySelectorAll('[data-j]').forEach((b) => b.onclick = () => client.command('seek', v.currentTime + +b.dataset.j));
+$('bar').onchange = () => { client.command('seek', +$('bar').value); $('bar').blur(); };
+$('drop').onclick = () => client.goOffline(10_000);
+$('quick').onclick = () => client.send({ t: 'runTest', quick: true });
+$('full').onclick = () => client.send({ t: 'runTest' });
+for (const e of ['play', 'pause']) v.addEventListener(e, () => client.nativeChange(document.hidden));
+for (const e of ['error', 'waiting', 'stalled', 'playing', 'pause', 'loadedmetadata']) v.addEventListener(e, () => diag(e));
+document.addEventListener('visibilitychange', () => diag(document.hidden ? 'página escondida' : 'página visível'));
+// Uma linha por segundo enquanto toca: é o que permite ver o atraso no aparelho real.
+setInterval(() => {
+  if (!client.state?.playing || !client.ready) return;
+  const s = player.sample();
+  diag(`medida: diferença=${(client.drift * 1000).toFixed(0)}ms quadro=${((s.pos - positionAt(client.state, s.at + client.clock.offset)) * 1000).toFixed(0)}ms(${s.source}) rtt=${client.clock.rtt.toFixed(0)} play=${client.startLead.toFixed(0)} busca=${client.seekCost.toFixed(0)} salto=${client.jumpCost.toFixed(0)}`);
+}, 1000);
+client.start();
+</script>
+</html>
