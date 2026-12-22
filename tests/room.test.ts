@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
 import { ClientMessage as Schema } from '../shared/protocol.ts';
-import { LEAVE_GRACE, newState, Room, SILENCE } from '../shared/room.ts';
+import { LEAVE_GRACE, newState, Room, SILENCE, TALK_BURST } from '../shared/room.ts';
 import { positionAt } from '../shared/sync.ts';
 
 const VIDEO = 'YE7VzlLtp-4', OTHER = 'aqz-KE-bpKQ';
@@ -131,8 +131,32 @@ describe('esperar quem ficou para trás', () => {
   });
 });
 
+describe('conversa', () => {
+  const say = (pid: string, text = 'oi', id = `mensagem-${n++}`) => room.receive(pid, { t: 'say', id, text });
+  const got = (t: string, pid: string) => inbox.filter((x) => x.m.t === t && x.pid === pid).length;
+  it('entrega às duas pessoas, não repete reenvio e não guarda nada na sala', () => {
+    const [a, b] = both(), before = JSON.stringify(room.saved.state);
+    say(a, 'segredo', 'mensagem-igual'); say(a, 'segredo', 'mensagem-igual');
+    expect(got('said', b)).toBe(1); expect(got('said', a)).toBe(2); // a segunda é só a confirmação
+    expect(JSON.stringify(room.saved)).not.toContain('segredo');
+    expect(JSON.stringify(room.saved.state)).toBe(before);
+  });
+  it('reação vai só para a outra pessoa', () => {
+    const [a, b] = both(); room.receive(a, { t: 'react', kind: 'riso' });
+    expect([got('reacted', a), got('reacted', b)]).toEqual([0, 1]);
+  });
+  it('segura quem envia demais, sem atrapalhar a outra pessoa nem os comandos', () => {
+    const [a, b] = both(); for (let i = 0; i < 40; i++) say(a);
+    expect(got('said', b)).toBe(TALK_BURST);
+    say(b); expect(got('said', a)).toBe(TALK_BURST + 1);
+    room.receive(a, cmd('pause', pos())); expect(room.state.playing).toBe(false);
+    advance(1000); say(a); expect(got('said', b)).toBe(TALK_BURST + 2);
+  });
+});
+
 it('recusa mensagens malformadas', () => {
   for (const bad of [{ t: 'video', id: '<script>' }, { t: 'cmd', id: 'x', kind: 'play', pos: 0 }, { t: 'cmd', id: 'comando-1', kind: 'seek', pos: -1 },
-    { t: 'cmd', id: 'comando-1', kind: 'seek', pos: null }, { t: 'hello', key: 'curta', name: 'Ana' }, { t: 'hello', key: 'k'.repeat(32), name: '   ' }, null, 'x'])
+    { t: 'cmd', id: 'comando-1', kind: 'seek', pos: null }, { t: 'hello', key: 'curta', name: 'Ana' }, { t: 'hello', key: 'k'.repeat(32), name: '   ' }, null, 'x',
+    { t: 'say', id: 'mensagem-1', text: '   ' }, { t: 'say', id: 'mensagem-1', text: 'a'.repeat(301) }, { t: 'react', kind: 'outro' }])
     expect(Schema.safeParse(bad).success).toBe(false);
 });

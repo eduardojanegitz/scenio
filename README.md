@@ -2,7 +2,7 @@
 
 Duas pessoas assistem ao mesmo vídeo do YouTube em sincronia, cada uma no seu aparelho.
 
-**Situação:** entrega 1 do [Product Blueprint](docs/PRODUCT_BLUEPRINT.md) construída e testada em rede local. Publicada na entrega 2. A identidade [Estúdio](docs/IDENTIDADE.md) está aplicada; falta testá-la em um iPhone real.
+**Situação:** entrega 1 do [Product Blueprint](docs/PRODUCT_BLUEPRINT.md) construída e testada em rede local. Publicada na entrega 2. A identidade [Estúdio](docs/IDENTIDADE.md) está publicada e foi testada pelo usuário no iPhone.
 
 ## Rodar
 

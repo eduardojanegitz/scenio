@@ -1,12 +1,12 @@
 // Conversa com a sala: relógio, reconexão e entrega de comandos.
-import type { ClientMessage, Peer, Refusal, RoomState, ServerMessage } from '../../shared/protocol.ts';
+import type { ClientMessage, Peer, Reaction, Refusal, RoomState, ServerMessage } from '../../shared/protocol.ts';
 import { ClockSync } from '../../shared/sync.ts';
 
 const PING_EVERY = 5000, PING_TIMEOUT = 3500;
 export type { Refusal };
 export const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-interface Events { onState(s: RoomState): void; onPeers(p: Peer[]): void; onChange(): void; onRefused(why: Refusal): void; onWelcome(): void; lead(): number }
+interface Events { onState(s: RoomState): void; onPeers(p: Peer[]): void; onChange(): void; onRefused(why: Refusal): void; onWelcome(): void; onSaid(id: string, pid: string, text: string): void; onReacted(pid: string, kind: Reaction): void; lead(): number }
 
 export class Connection {
   readonly clock = new ClockSync();
@@ -86,6 +86,8 @@ export class Connection {
         this.on.onState(m.state);
         break;
       case 'ack': this.pending.delete(m.id); break;
+      case 'said': this.pending.delete(m.id); this.on.onSaid(m.id, m.pid, m.text); break;
+      case 'reacted': this.on.onReacted(m.pid, m.kind); break;
       case 'state': this.on.onState(m.state); break;
       case 'peers': this.on.onPeers(m.peers); break;
     }
@@ -100,6 +102,12 @@ export class Connection {
     this.pending.set(msg.id, { msg, born: performance.now() });
     this.send(msg);
     return true;
+  }
+  /** Fica pendente até a sala confirmar; uma queda curta reenvia sozinha. */
+  say(id: string, text: string) {
+    const msg: ClientMessage = { t: 'say', id, text };
+    this.pending.set(id, { msg, born: performance.now() });
+    this.send(msg);
   }
   ping() {
     this.lastPing = performance.now();

@@ -182,3 +182,50 @@ test('tela cheia: vídeo ocupa tudo, controles não o cobrem e a sala segue junt
   await expect.poll(async () => (await boxes()).full).toBe(false);
   await together(a, b, false);
 });
+
+test('conversa e reações: chegam, não cobrem o vídeo, sobrevivem a uma queda e não mexem na sala', async ({ browser }) => {
+  const { a, b } = await playing(browser);
+  const v = await version(a), write = async (p: Page, text: string) => { await p.getByLabel('Mensagem').fill(text); await p.getByLabel('Mensagem').press('Enter'); };
+  await a.getByRole('button', { name: 'Escrever' }).click(); await b.getByRole('button', { name: 'Escrever' }).click();
+  await write(a, 'Oi, <b>Beto</b> https://exemplo.com');
+  const bubble = b.locator('.balao');
+  await expect(bubble).toHaveText('Oi, <b>Beto</b> https://exemplo.com', { timeout: 1500 }); // texto puro: nem HTML, nem link
+  expect(await b.locator('.balao a, .balao b').count()).toBe(0);
+  await write(b, 'palavra'.repeat(42)); // sem espaços, perto do limite
+  await expect(a.locator('.balao')).toHaveCount(2);
+  for (const p of [a, b]) {
+    const x = await p.evaluate(() => ({ video: document.querySelector('.stage-video')!.getBoundingClientRect().bottom, tops: [...document.querySelectorAll('.balao')].map((e) => e.getBoundingClientRect().top), wide: document.documentElement.scrollWidth > innerWidth }));
+    expect(Math.min(...x.tops)).toBeGreaterThan(x.video); expect(x.wide).toBe(false);
+  }
+  await b.getByRole('button', { name: 'Parar de escrever' }).click();
+  await b.getByRole('button', { name: 'Reagir' }).click(); await b.getByRole('button', { name: 'Risada' }).click();
+  await expect(a.locator('.reacao')).toHaveCount(1, { timeout: 1500 });
+  const clip = await a.evaluate(() => { const r = document.querySelector('.reacoes:has(.reacao)')!; return { y: getComputedStyle(r).overflowY, top: r.getBoundingClientRect().top - document.querySelector('.stage-video')!.getBoundingClientRect().bottom }; });
+  expect(clip.y).toBe('clip'); expect(clip.top).toBeGreaterThanOrEqual(0);
+  // Queda no meio do envio: chega uma vez só, sem a pessoa fazer nada.
+  await a.evaluate(() => { (window as any).scenio.link.ws.close(); });
+  await write(a, 'depois da queda');
+  await b.getByRole('button', { name: /^Conversa/ }).click();
+  const list = b.getByRole('list', { name: 'Mensagens' });
+  await a.getByRole('button', { name: /^Conversa/ }).click();
+  if (!(await list.getByText('depois da queda').count())) { // digitada sem conexão: fica no campo, nada se perde
+    await expect.poll(async () => { if (await list.getByText('depois da queda').count()) return true; await a.getByLabel('Mensagem').first().press('Enter'); return false; }, { timeout: 8000 }).toBe(true);
+  }
+  await sleep(1500); await expect(list.getByText('depois da queda')).toHaveCount(1);
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await together(a, b, false);
+  expect(await version(a)).toBe(v); // conversar não pausa nem muda a reprodução
+});
+
+test('mensagem em tela cheia abre uma faixa embaixo do vídeo e ela some sozinha', async ({ browser }) => {
+  const { a, b } = await playing(browser);
+  const box = () => a.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { video: r('.stage-video').bottom, top: r('.stage-controls').top, height: r('.stage-controls').height }; });
+  await a.getByRole('button', { name: 'Tela cheia' }).click();
+  await a.mouse.move(300, 100); await a.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect.poll(async () => (await box()).height, { timeout: 10_000 }).toBeLessThanOrEqual(11);
+  await b.getByRole('button', { name: 'Escrever' }).click(); await b.getByLabel('Mensagem').fill('Olha isso'); await b.getByLabel('Mensagem').press('Enter');
+  await expect(a.locator('.fala')).toContainText('Olha isso');
+  const x = await box(); expect(x.height).toBeGreaterThan(40); expect(x.top).toBeGreaterThanOrEqual(x.video - 1);
+  await expect.poll(async () => (await box()).height, { timeout: 10_000 }).toBeLessThanOrEqual(11);
+  await together(a, b, false);
+});

@@ -77,7 +77,7 @@ export function makeStudio(film: Film, small: boolean) {
     const chair = make(), shadow = contact(1.75, 1.75), ghost = new THREE.Mesh(shell, new THREE.MeshPhysicalMaterial({ roughness: .35, transmission: .96, thickness: .12, ior: 1.22, transparent: true, clearcoat: 1, clearcoatRoughness: .2, envMapIntensity: 1.3 }));
     chair.group.position.set(side * X, 0, Z); shadow.position.set(side * X, .008, Z); ghost.position.set(side * X, .34, Z); scene.add(chair.group, shadow, ghost);
     const mini = make(); mini.group.visible = false; mini.group.traverse((o) => { o.castShadow = o.receiveShadow = false; }); const clear = new THREE.Mesh(shell, glass()); clear.position.y = .30; mini.group.add(clear); scene.add(mini.group);
-    return { side, i, chair, shadow, ghost, mini, clear, here: new Spring(0, 46, 11), spin: new Spring(0, 30, 9), turn: new Spring(0, 26, 8), tint: COLORS[i].clone(), opacity: 1, pose: 'vazio' as Pose };
+    return { side, i, chair, shadow, ghost, mini, clear, here: new Spring(0, 46, 11), spin: new Spring(0, 30, 9), turn: new Spring(0, 26, 8), rock: new Spring(0, 190, 7), tint: COLORS[i].clone(), opacity: 1, pose: 'vazio' as Pose };
   });
   const rise = new Spring(0, 60, 14), offset = V(0, 0, 0);
   let shot: Shot | null = null, T = 0, W = 1, H = 1, px = 0, py = 0, mx = 0, my = 0, tela: Box | null = null, lugares: Box[] = [];
@@ -97,6 +97,7 @@ export function makeStudio(film: Film, small: boolean) {
     /** Aparelho lento: sem sombras projetadas. */
     simplify() { key.castShadow = false; },
     layout(w: number, h: number, t: Box | null, l: Box[], ratio: number) { back.u.res.value.set(w, h, ratio); W = w; H = h; tela = t; lugares = l; if (t) back.u.box.value.set(t.left, t.top, t.width, t.height); l.forEach((b, i) => back.u.spot.value[i]?.set(b.left + b.width / 2, b.top + b.height - 8, b.height * 1.25)); if (shot) rig.retarget(frameOf(shot)); },
+    nudge(i: number) { const s = seats[i]; if (s) s.rock.v = 4.5 * s.side; },
     pointer(x: number, y: number) { mx = x; my = y; },
     go(next: Shot, poses: [Pose, Pose], now: boolean) {
       const first = shot === null, before = shot; shot = next;
@@ -134,7 +135,7 @@ export function makeStudio(film: Film, small: boolean) {
         s.ghost.material.opacity = clamp(1 - a) * .9 * (act ? clamp(1 - k * 3) : 1); s.ghost.visible = s.ghost.material.opacity > .02; s.ghost.rotation.y = -s.side * .14 + Math.sin(T * .7 + s.i) * .05 * sway; s.ghost.position.y = .34 + Math.sin(T * 1.1 + s.i) * .03 * sway;
         const b = lugares[s.i], m = s.mini.group; m.visible = act && rise.x > .01 && !!b && b.height > 0; if (!m.visible) continue;
         const { pos, unit } = rig.at(b.left + b.width / 2, b.top + b.height - 10, 6, W, H), size = (b.height - 8) * unit / 1.78, look = LOOK[s.pose];
-        m.scale.setScalar(size); m.position.copy(pos); m.position.y -= (1 - rise.x) * 1.2 * size; m.rotation.set(.10, -s.side * .5 + s.turn.step(dt, still), 0);
+        m.scale.setScalar(size); m.position.copy(pos); m.position.y -= (1 - rise.x) * 1.2 * size; m.rotation.set(.10, -s.side * .5 + s.turn.step(dt, still), s.rock.step(dt, still));
         s.opacity = e(s.opacity, look.opacity, 4); s.tint.lerp(scratch.copy(COLORS[s.i]).multiplyScalar(look.shade), still ? 1 : 1 - Math.exp(-dt * 4)); s.mini.paint(s.tint, s.opacity); s.clear.material.uniforms.o.value = 1 - s.opacity; s.clear.visible = s.opacity < .99; back.u.tint.value[s.i].copyLinearToSRGB(s.tint).multiplyScalar(s.opacity);
       }
     },

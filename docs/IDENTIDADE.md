@@ -2,7 +2,7 @@
 
 Protótipo: https://claude.ai/artifact/7WSyoJRKYkmpMpFRMPbHPr (particular).
 
-**Situação em 22/12/2026: direção L, Estúdio, ESCOLHIDA pelo usuário** e aplicada nas telas do produto. O usuário APROVOU o visual, inclusive a tela da sala redesenhada. Publicação autorizada no mesmo dia. Falta o teste no iPhone. Substitui a Sala viva: ele gostou do efeito 3D dela, mas não do conjunto. O logo é provisório enquanto o nome não for decidido.
+**Situação em 22/12/2026: direção L, Estúdio, ESCOLHIDA pelo usuário** e aplicada nas telas do produto. O usuário APROVOU o visual, inclusive a tela da sala redesenhada. Publicada no mesmo dia; o usuário testou no iPhone e confirmou que funcionou. Substitui a Sala viva: ele gostou do efeito 3D dela, mas não do conjunto. O logo é provisório enquanto o nome não for decidido.
 
 # Como o Estúdio foi aplicado
 
@@ -16,7 +16,7 @@ Protótipo: https://claude.ai/artifact/7WSyoJRKYkmpMpFRMPbHPr (particular).
 - **Aparelhos fracos:** primeiro perde as sombras projetadas e definição; se ainda estiver lenta, para. Sem aceleração gráfica, vale a imagem `public/cena.webp`. Com movimento reduzido, tudo parado.
 - **Peso:** o 3D (three.js, licença MIT) são cerca de 137 KB compactados, baixados à parte depois que a página aparece.
 - **Letra:** a do próprio sistema em aparelhos da Apple; nos outros, Inter (licença SIL OFL), servida pelo próprio site.
-- **Não verificado:** iPhone real, bateria, computador simples, conflito de marca.
+- **Não verificado:** bateria, computador simples, conflito de marca.
 
 # Rodada 6, limpa e minimalista
 

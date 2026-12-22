@@ -8,7 +8,7 @@ export interface Box { left: number; top: number; width: number; height: number 
 export interface View { p: THREE.Vector3; l: THREE.Vector3; f: number; sx: number; sy: number }
 
 export class Spring {
-  x: number; to: number; private v = 0;
+  x: number; to: number; v = 0;
   constructor(value: number, private k: number, private c: number) { this.x = this.to = value; }
   step(dt: number, still: boolean) {
     if (still) { this.x = this.to; this.v = 0; } else for (let i = 0; i < 4; i++) { this.v += ((this.to - this.x) * this.k - this.v * this.c) * dt / 4; this.x += this.v * dt / 4; }

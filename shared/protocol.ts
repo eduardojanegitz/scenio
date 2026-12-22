@@ -5,6 +5,9 @@ import type { Timeline } from './sync.ts';
 export const VIDEO_ID = /^[\w-]{11}$/;
 export const ROOM_CODE = /^[A-Za-z0-9]{20}$/;
 export const NAME_MAX = 30;
+export const TEXT_MAX = 300;
+export const REACTIONS = ['amor', 'riso', 'susto', 'choro', 'palmas', 'fogo'] as const;
+export type Reaction = (typeof REACTIONS)[number];
 /** Recusas definitivas: o site não tenta reconectar. Vão como mensagem porque o código de fechamento pode se perder. */
 export type Refusal = 'replaced' | 'full' | 'missing';
 
@@ -20,6 +23,8 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('video'), id: video }),
   z.object({ t: z.literal('ready'), ready: z.boolean(), video, duration: seconds }),
   z.object({ t: z.literal('situation'), kind: Situation, pos: seconds }),
+  z.object({ t: z.literal('say'), id: z.string().min(8).max(64), text: z.string().trim().min(1).max(TEXT_MAX) }),
+  z.object({ t: z.literal('react'), kind: z.enum(REACTIONS) }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 export const CreateRoom = z.object({ video });
@@ -38,5 +43,8 @@ export type ServerMessage =
   | { t: 'pong'; c: number; s: number; state: RoomState }
   | { t: 'ack'; id: string }
   | { t: 'state'; state: RoomState }
+  /** Conversa: só passa pela sala, nunca é gravada. Quem falou também recebe, como confirmação. */
+  | { t: 'said'; id: string; pid: string; text: string }
+  | { t: 'reacted'; pid: string; kind: Reaction }
   | { t: 'peers'; peers: Peer[] };
 export interface RoomSummary { people: string[]; full: boolean }

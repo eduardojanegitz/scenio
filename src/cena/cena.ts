@@ -6,7 +6,7 @@ import type { Peer } from '../../shared/protocol.ts';
 export type Pose = 'vazio' | 'chegou' | 'pronto' | 'abaixado';
 export type Shot = 'inicio' | 'convite' | 'chegada' | 'aviso' | 'sala';
 export interface Direction { shot: Shot; seats: [Pose, Pose]; /** cena congelada: o vídeo está se preparando ou tocando */ quiet?: boolean }
-export interface Stage { direct(d: Direction | null): void }
+export interface Stage { direct(d: Direction | null): void; nudge(seat: number): void }
 
 export function poseOf(p: Peer | undefined): Pose {
   if (!p?.connected) return 'vazio';
@@ -25,6 +25,8 @@ export function direct(d: Direction | null) {
   asked = true;
   import('./palco.ts').then((m) => m.makeStage(document.querySelector<HTMLCanvasElement>('.cena canvas')!, off)).then((s) => { stage = s; s.direct(current); }, off);
 }
+/** Quem reagiu: a poltrona balança por um instante. */
+export const nudge = (seat: number) => stage?.nudge(seat);
 export function useScene(d: Direction | null) {
   const key = JSON.stringify(d);
   // Antes de aparecer na tela: as cores claras ou escuras dependem do plano.

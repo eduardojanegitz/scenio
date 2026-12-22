@@ -61,6 +61,7 @@ export async function makeStage(canvas: HTMLCanvasElement, off: (why: unknown) =
   canvas.addEventListener('webglcontextrestored', () => { lost = false; lights(); root.dataset.cena = light ? 'leve' : 'viva'; measured = ''; relayout(); wake(500); });
 
   return {
+    nudge(seat) { if (d?.shot === 'sala' && !lost && !still() && !document.fullscreenElement) { studio.nudge(seat); wake(1300); } },
     direct(next) {
       const before = d; d = next; if (!next) return;
       watch.disconnect(); for (const e of [canvas, ...document.querySelectorAll('.stage,.stage-controls,[data-tela],[data-lugar]')]) watch.observe(e);

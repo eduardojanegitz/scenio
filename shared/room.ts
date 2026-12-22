@@ -10,6 +10,9 @@ export const LEAVE_GRACE = 5000;
 export const RETURN_GRACE = 2000;
 /** Aparelho que sumiu sem avisar (celular bloqueado, rede morta). */
 export const SILENCE = 12_000;
+/** Conversa: até TALK_BURST envios seguidos por pessoa; depois, TALK_RATE por segundo. */
+export const TALK_BURST = 12;
+const TALK_RATE = 2;
 const UNKNOWN_DURATION = 43_200;
 
 export interface Member {
@@ -41,6 +44,7 @@ export const newState = (video: string, version = 0): RoomState =>
 
 export class Room {
   private seen = new Set<string>();
+  private talk = new Map<string, { left: number; at: number }>();
   constructor(private data: Saved, private host: Host) {}
 
   get saved() { return this.data; }
@@ -94,8 +98,7 @@ export class Room {
       case 'cmd':
         // O mesmo comando pode chegar duas vezes depois de uma reconexão.
         if (!this.seen.has(msg.id) && m.ready) {
-          this.seen.add(msg.id);
-          if (this.seen.size > 500) this.seen.delete(this.seen.values().next().value!);
+          this.remember(msg.id);
           this.command(msg);
         }
         this.host.send(pid, { t: 'ack', id: msg.id });
@@ -121,8 +124,29 @@ export class Room {
         if (msg.kind === 'ok') m.skipped = false;
         this.changed();
         break;
+      case 'say': {
+        const said = { t: 'said', id: msg.id, pid, text: msg.text } as const;
+        if (this.seen.has(msg.id)) { this.host.send(pid, said); break; } // já entregue: só confirma de novo
+        if (!this.mayTalk(pid, now)) break; // sem confirmação, o aparelho mostra que não foi enviada
+        this.remember(msg.id);
+        for (const x of this.connected) this.host.send(x.pid, said);
+        break;
+      }
+      case 'react':
+        if (this.mayTalk(pid, now)) for (const x of this.connected) if (x !== m) this.host.send(x.pid, { t: 'reacted', pid, kind: msg.kind });
+        break;
       case 'hello': break;
     }
+  }
+
+  private remember(id: string) {
+    this.seen.add(id);
+    if (this.seen.size > 500) this.seen.delete(this.seen.values().next().value!);
+  }
+  private mayTalk(pid: string, now: number) {
+    const b = this.talk.get(pid) ?? { left: TALK_BURST, at: now }, left = Math.min(TALK_BURST, b.left + (now - b.at) / 1000 * TALK_RATE);
+    this.talk.set(pid, { left: left < 1 ? left : left - 1, at: now });
+    return left >= 1;
   }
 
   private command(cmd: { kind: 'play' | 'pause' | 'seek'; pos: number }) {

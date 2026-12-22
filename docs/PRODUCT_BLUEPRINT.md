@@ -148,3 +148,18 @@ A entrega 1 não exige conta nenhuma. Para a 2, você cria as contas da Vercel, 
 [Regras do player do YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality) ·
 [Políticas do YouTube](https://developers.google.com/youtube/terms/developer-policies-guide) ·
 [Cotas da API do YouTube](https://developers.google.com/youtube/data/determine_quota_cost)
+
+## 13. Entrega 4, chat e reações
+
+**[Aprovado em 22/12/2026]** Opção A, conversa nas poltronas (descartadas: B, coluna fixa; C, só balões). Construída e testada neste computador. Resultado aprovado pelo usuário no mesmo dia. Publicação autorizada em 22/12/2026; o servidor de salas foi publicado. **Pendente:** confirmação do teste em iPhone real.
+
+- **Balão:** aparece embaixo da poltrona de quem falou, na cor da pessoa, por 4 a 11 s conforme o tamanho. Mostra 2 linhas no celular e 3 no computador; tocar nele abre a conversa.
+- **Barra:** "Reagir" e "Escrever" ocupam o lugar dos botões de reprodução enquanto abertos; o vídeo não muda de tamanho.
+- **Painel "Conversa":** histórico desta sessão, com número de não lidas. Funciona também antes de o vídeo começar.
+- **Reações:** ❤️ 😂 😮 😢 👏 🔥. Sobem da poltrona, que balança, e somem antes do vídeo.
+- **Tela cheia:** a fala da outra pessoa abre uma faixa embaixo do vídeo e some sozinha. Na tela cheia do iPhone, que é do YouTube, o chat não aparece.
+- **Entrega:** a mensagem só vale quando a sala confirma. Queda curta reenvia sem repetir; sem confirmação em 5,5 s aparece "Não enviada. Tentar de novo". Quem está sozinho não consegue escrever, porque nada é guardado para depois.
+- **Limites:** 300 letras; 12 envios seguidos por pessoa e depois 2 por segundo. Links são texto, sem clique.
+- **Privacidade:** nada é gravado e não há criptografia de ponta a ponta. A página de privacidade diz isso.
+- **Medido em 22/12/2026, neste computador:** uma reação por segundo não mudou o desvio entre os aparelhos (até 35 ms, contra 36 ms sem reações) e o 3D volta a zero quadros depois. No celular simulado com processador 4 vezes mais lento houve uma única travada de 127 ms em 10 s.
+- **Publicação:** o servidor de salas mudou e precisa ir ao ar **antes** do site. O site antigo funciona com o servidor novo; o contrário deixaria mensagens sem confirmação.

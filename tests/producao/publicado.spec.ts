@@ -27,6 +27,11 @@ test('duas pessoas assistem juntas no site compilado', async ({ browser }) => {
   for (let i = 0; i < 30; i++) { ms.push(await gap()); await a.waitForTimeout(200); }
   ms.sort((x, y) => x - y); console.log(`p50 ${ms[15].toFixed(0)} ms, p95 ${ms[28].toFixed(0)} ms`);
   expect(ms[28]).toBeLessThan(500);
+  await a.getByRole('button', { name: 'Escrever' }).click(); await a.getByLabel('Mensagem').fill('Oi, Beto'); await a.getByLabel('Mensagem').press('Enter');
+  await expect(b.locator('.balao')).toHaveText('Oi, Beto', { timeout: 3000 });
+  await b.getByRole('button', { name: 'Reagir' }).click(); await b.getByRole('button', { name: 'Risada' }).click();
+  await expect(a.locator('.reacao')).toHaveCount(1, { timeout: 2000 });
+  await b.getByRole('button', { name: 'Fechar reações' }).click();
   await b.getByRole('button', { name: 'Pausar' }).click();
   await expect.poll(async () => (await look(a)).paused).toBe(true);
   expect(problems).toEqual([]);
