@@ -7,7 +7,7 @@
   "workers_dev": true,
   "preview_urls": false,
   // Só estes sites falam com as salas. "npm run dev" troca por "*", apenas neste computador.
-  "vars": { "ALLOWED_ORIGINS": "https://scenio.vercel.app" },
+  "vars": { "ALLOWED_ORIGINS": "https://scenio-eight.vercel.app" },
   // Por endereço de internet e por região da Cloudflare; a contagem é aproximada.
   "ratelimits": [
     { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
