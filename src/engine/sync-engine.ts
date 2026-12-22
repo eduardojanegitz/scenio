@@ -2,6 +2,7 @@
 import type { RoomState } from '../../shared/protocol.ts';
 import { clamp, correctionRate, COSTLY_DEAD_ZONE, HARD_DRIFT, HARD_DRIFT_SLOW, positionAt } from '../../shared/sync.ts';
 import type { Connection } from './connection.ts';
+import { after, every } from './timers.ts';
 
 export interface Player {
   /** Erro (s) aceitável ao posicionar parado. */
@@ -46,11 +47,11 @@ export class SyncEngine {
   private lastJump = -Infinity;
   private settledAt = -Infinity;
   private pausedSince: number | null = null;
-  private timer?: ReturnType<typeof setInterval>;
+  private halt?: () => void;
 
   constructor(private player: Player, private link: Connection, private log: (text: string) => void) {}
-  start() { this.timer = setInterval(() => this.tick(), 25); }
-  stop() { clearInterval(this.timer); }
+  start() { this.halt = every(25, () => this.tick()); }
+  stop() { this.halt?.(); }
 
   get busy() { return !!this.plan || this.launching; }
   get expected() { return this.state ? positionAt(this.state, this.link.now()) : 0; }
@@ -208,13 +209,13 @@ export class SyncEngine {
     if (wait > 25) return;
     if (wait < -this.hardDrift * 1000) return this.catchUp(now); // tarde demais: marca novo encontro mais à frente
     this.plan = null; this.launching = true;
-    setTimeout(() => {
+    after(Math.max(0, wait), () => {
       this.launching = false;
       if (this.plan || !this.state?.playing || !this.ready) return;
       this.started = true;
       this.motion = { kind: 'play', from: this.player.position(), asked: performance.now() };
       this.player.play();
-    }, Math.max(0, wait));
+    });
   }
 
   /** Toque nos controles do próprio player. Só vira comando se contrariar o que a sala quer. */

@@ -1,6 +1,7 @@
 // Conversa com a sala: relógio, reconexão e entrega de comandos.
 import type { ClientMessage, Peer, Reaction, Refusal, RoomState, ServerMessage } from '../../shared/protocol.ts';
 import { ClockSync } from '../../shared/sync.ts';
+import { after, every } from './timers.ts';
 
 const PING_EVERY = 5000, PING_TIMEOUT = 3500;
 export type { Refusal };
@@ -16,8 +17,8 @@ export class Connection {
   private ws: WebSocket | null = null;
   private stopped = false;
   private backoff = 250;
-  private retryTimer?: ReturnType<typeof setTimeout>;
-  private pingTimer?: ReturnType<typeof setInterval>;
+  private stopRetry?: () => void;
+  private stopPing?: () => void;
   private lastPing = 0;
   private lastPong = 0;
 
@@ -29,13 +30,13 @@ export class Connection {
 
   start() {
     this.connect();
-    this.pingTimer = setInterval(() => this.watch(), 500);
+    this.stopPing = every(500, () => this.watch());
     window.addEventListener('online', this.nudge);
     document.addEventListener('visibilitychange', this.nudge);
   }
   stop() {
     this.stopped = true;
-    clearInterval(this.pingTimer); clearTimeout(this.retryTimer);
+    this.stopPing?.(); this.stopRetry?.();
     window.removeEventListener('online', this.nudge);
     document.removeEventListener('visibilitychange', this.nudge);
     this.ws?.close();
@@ -45,28 +46,28 @@ export class Connection {
     if (this.stopped || this.refused || document.hidden) return;
     if (this.ws?.readyState === 1) this.ping();
     else if (this.ws?.readyState !== 0) { // vale também para a que está fechando
-      clearTimeout(this.retryTimer); this.connect(); }
+      this.stopRetry?.(); this.connect(); }
   };
 
   private connect() {
     if (this.stopped || this.refused) return;
     this.pid = null;
     const ws = (this.ws = new WebSocket(this.url));
-    const giveUp = setTimeout(() => ws.close(), 8000);
+    const cancel = after(8000, () => ws.close());
     ws.onopen = () => {
-      clearTimeout(giveUp);
+      cancel();
       this.clock.reset(); // o celular pode ter dormido: amostras antigas não valem
       this.lastPong = performance.now();
       this.send({ t: 'hello', key: this.key, name: this.name });
-      for (let i = 0; i < 6; i++) setTimeout(() => { if (ws === this.ws) this.ping(); }, 30 + i * 60);
+      for (let i = 0; i < 6; i++) after(30 + i * 60, () => { if (ws === this.ws) this.ping(); });
     };
     ws.onmessage = (e) => { if (ws === this.ws) this.receive(JSON.parse(e.data as string) as ServerMessage); };
-    ws.onclose = () => { clearTimeout(giveUp); if (ws === this.ws) this.lost(); };
+    ws.onclose = () => { cancel(); if (ws === this.ws) this.lost(); };
   }
   private lost() {
     this.ws = null; this.pid = null;
     if (!this.stopped && !this.refused) {
-      this.retryTimer = setTimeout(() => this.connect(), this.backoff);
+      this.stopRetry = after(this.backoff, () => this.connect());
       this.backoff = Math.min(this.backoff * 2, 3000);
     }
     this.on.onChange();

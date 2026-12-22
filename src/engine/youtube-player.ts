@@ -1,4 +1,6 @@
 // Traduz o player oficial do YouTube para o motor. Regras da plataforma: nada é desenhado sobre o vídeo.
+import { after, every } from './timers.ts';
+
 import { VIDEO_ID } from '../../shared/protocol.ts';
 import type { Player } from './sync-engine.ts';
 
@@ -52,8 +54,8 @@ export class YouTubePlayer implements Player {
   private cueing = false; // tocar antes de o vídeo ficar preparado devolve erro 2
   private queued = false;
   private frozenFor = 0;
-  private settle?: ReturnType<typeof setTimeout>;
-  private timer: ReturnType<typeof setInterval>;
+  private settle?: () => void;
+  private halt: () => void;
 
   constructor(element: HTMLElement, private on: Events) {
     this.ready = new Promise((resolve) => {
@@ -69,9 +71,9 @@ export class YouTubePlayer implements Player {
         },
       });
     });
-    this.timer = setInterval(() => this.watch(), 200);
+    this.halt = every(200, () => this.watch());
   }
-  destroy() { clearInterval(this.timer); clearTimeout(this.settle); this.yt.destroy(); }
+  destroy() { this.halt(); this.settle?.(); this.yt.destroy(); }
 
   raw() { return this.yt.getCurrentTime?.() ?? 0; }
   get duration() { return this.yt.getDuration?.() ?? 0; }
@@ -140,12 +142,12 @@ export class YouTubePlayer implements Player {
     if (matches) this.askedAt = -Infinity; // confirmado
     if (state !== PLAYING && state !== PAUSED) return;
     // Arrastar a barra do YouTube gera pausa e play passageiros: espera assentar antes de concluir.
-    clearTimeout(this.settle);
-    if (!matches) this.settle = setTimeout(() => {
+    this.settle?.();
+    if (!matches) this.settle = after(300, () => {
       if (this.state !== state || performance.now() - this.askedAt < 1200) return;
       this.wanted = state === PLAYING ? 'play' : 'pause';
       this.on.onNative();
-    }, 300);
+    });
   }
   private watch() {
     if (!this.yt.getCurrentTime) return;

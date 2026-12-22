@@ -32,6 +32,10 @@ test('duas pessoas assistem juntas no site compilado', async ({ browser }) => {
   await b.getByRole('button', { name: 'Reagir' }).click(); await b.getByRole('button', { name: 'Risada' }).click();
   await expect(a.locator('.reacao')).toHaveCount(1, { timeout: 2000 });
   await b.getByRole('button', { name: 'Fechar reações' }).click();
+  // Aba escondida: o relógio reserva precisa ser aceito pelas regras de segurança do site, e some quando ela volta.
+  const hide = (value: boolean) => b.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, value);
+  await hide(true); await expect.poll(() => b.workers().filter((w) => w.url().includes('batida')).length).toBe(1);
+  await hide(false); await expect.poll(() => b.workers().filter((w) => w.url().includes('batida')).length).toBe(0);
   await b.getByRole('button', { name: 'Pausar' }).click();
   await expect.poll(async () => (await look(a)).paused).toBe(true);
   expect(problems).toEqual([]);

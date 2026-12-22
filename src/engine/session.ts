@@ -2,6 +2,7 @@
 import type { Peer, Reaction, RoomState, Situation } from '../../shared/protocol.ts';
 import { Connection, randomId, type Refusal } from './connection.ts';
 import { SyncEngine } from './sync-engine.ts';
+import { every, keepBeating, wait } from './timers.ts';
 import { loadYouTube, YouTubePlayer } from './youtube-player.ts';
 
 export type Phase = 'loading' | 'waiting-tap' | 'preparing' | 'ready' | 'failed' | 'no-youtube';
@@ -13,7 +14,6 @@ export interface View {
   error: string | null; hint: string | null; position: number; duration: number; drift: number; canControl: boolean;
   chat: Line[]; cheers: Cheer[]; unread: number;
 }
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SEND_LIMIT = 5500, CHEER_TIME = 2400, CHAT_KEPT = 200; // só na memória desta aba
 const STALL_REPORT = 3000; // travada menor que isto não para a sala
 const isIOS = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -52,7 +52,7 @@ export class Session {
   private stuckSince: number | null = null;
   private movingSince: number | null = null;
   private listeners = new Set<() => void>();
-  private timers: ReturnType<typeof setInterval>[] = [];
+  private timers: (() => void)[] = [];
   private lines: string[] = [];
   private closed = false;
   private wake: WakeLockSentinel | null = null;
@@ -77,13 +77,14 @@ export class Session {
   start(element: HTMLElement) {
     this.link.start();
     void this.mount(element);
-    this.timers.push(setInterval(() => { this.watchStalls(); this.tidyChat(); this.publish(); }, 250));
-    if (import.meta.env.DEV) this.timers.push(setInterval(() => this.flush(), 2000), setInterval(() => this.measure(), 1000));
+    this.timers.push(every(250, () => { this.watchStalls(); this.tidyChat(); this.publish(); }));
+    if (!isTouch) this.timers.push(keepBeating());
+    if (import.meta.env.DEV) this.timers.push(every(2000, () => this.flush()), every(1000, () => this.measure()));
     document.addEventListener('visibilitychange', this.visibility);
   }
   stop() {
     this.closed = true; this.rehearsal++;
-    this.timers.forEach(clearInterval);
+    this.timers.forEach((stop) => stop());
     document.removeEventListener('visibilitychange', this.visibility);
     this.engine?.stop(); this.link.stop(); this.player?.destroy();
     void this.wake?.release().catch(() => {});
