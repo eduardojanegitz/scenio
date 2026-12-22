@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+
 const dez = <text x="12" y="15.6" textAnchor="middle" fontSize="7.6" fontWeight="700" fill="currentColor" stroke="none">10</text>;
 const volta = 'M12 4.2a8.6 8.6 0 1 1-7.6 4.6M12 1.4 9 4.2l3 2.8';
 const ICONS = {
@@ -13,7 +15,7 @@ const ICONS = {
   fechar: <path d="m6 6 12 12M18 6 6 18" />,
 };
 /** Botão só com ícone. O nome aparece ao parar o mouse e é lido por leitores de tela. */
-export function IconButton({ icon, label, main, submit, ...rest }: { icon: keyof typeof ICONS; label: string; main?: boolean; submit?: boolean; disabled?: boolean; onClick?(): void }) {
+export function IconButton({ icon, label, main, submit, ...rest }: { icon: keyof typeof ICONS; label: string; main?: boolean; submit?: boolean; disabled?: boolean; autoFocus?: boolean; id?: string; onClick?(e: MouseEvent): void }) {
   return (
     <button type={submit ? 'submit' : 'button'} className={main ? 'icone icone-main' : 'icone'} aria-label={label} title={label} {...rest}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[icon]}</svg>

@@ -213,7 +213,13 @@ export class Session {
   private add(line: Line) { this.chat = [...this.chat, line].slice(-CHAT_KEPT); }
   private mark(id: string, change: Partial<Line>) { this.chat = this.chat.map((l) => l.id === id ? { ...l, ...change } : l); }
   private heard(id: string, pid: string, text: string) {
-    if (this.chat.some((l) => l.id === id)) return this.mark(id, { status: 'ok' });
+    const own = this.chat.find((l) => l.id === id);
+    if (own) { // vale a ordem em que a sala entregou, igual nos dois aparelhos; o que falta confirmar fica no fim
+      if (own.status === 'ok') return;
+      const rest = this.chat.filter((l) => l !== own), end = rest.findLastIndex((l) => l.status === 'ok') + 1;
+      this.chat = [...rest.slice(0, end), { ...own, status: 'ok' }, ...rest.slice(end)];
+      return;
+    }
     this.add({ id, pid, name: this.peers.find((p) => p.pid === pid)?.name ?? '', text, mine: pid === this.link.pid, at: performance.now(), status: 'ok' });
     if (pid !== this.link.pid) this.unread++;
   }

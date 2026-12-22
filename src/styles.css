@@ -64,9 +64,9 @@
 .sala > *, .stage > * { transition: opacity .7s; }
 :root[data-voo] :is(.sala > :not(.stage), .stage > *) { @apply opacity-0; transition: none; }
 /* O vídeo cresce até onde a altura deixa. O painel, quando aberto, divide a largura com ele. */
-.sala { @apply mx-auto grid min-h-dvh max-w-[110rem] content-start gap-x-6 gap-y-2 px-3 pt-2 pb-4 md:px-6; }
+.sala { @apply mx-auto grid min-h-dvh max-w-[110rem] grid-cols-[minmax(0,1fr)] content-start gap-x-6 gap-y-2 px-3 pt-2 pb-4 md:px-6; }
 .sala > header { @apply lg:col-span-full; }
-.stage { @apply grid content-start justify-items-center gap-3; --w: min(100%, max((100dvh - 18rem) * 16 / 9, 36rem)); }
+.stage { @apply grid grid-cols-[minmax(0,1fr)] content-start justify-items-center gap-3; --w: min(100%, max((100dvh - 18rem) * 16 / 9, 36rem)); }
 .stage-video { @apply aspect-video min-h-[200px] bg-black; width: var(--w); }
 .stage-video iframe { @apply block size-full; }
 @media (width >= 64rem) { .sala:has(.painel) { grid-template-columns: minmax(0, 1fr) 21rem; } }
@@ -82,6 +82,8 @@
 /* Reagir numa ponta, transporte no centro, escrever e tela cheia na outra. */
 .botoes { @apply grid min-h-14 grid-cols-[1fr_auto_1fr] items-center; }
 .botoes > :last-child { @apply justify-self-end; }
+/* Telas muito estreitas ou página ampliada em 400%. */
+@media (width < 22rem) { .sala { @apply px-1.5; } .barra { @apply px-1.5; } .sala .icone:not(.icone-main) { @apply size-10; } .sala > header .btn { @apply px-2.5; } }
 /* Escrever e reagir ocupam o lugar dos botões: nada muda de tamanho. */
 .linha { @apply flex min-h-14 items-center justify-between gap-1; animation: surge .4s cubic-bezier(.16, 1, .3, 1) backwards; }
 .escrever input { @apply min-h-11 min-w-0 flex-1 rounded-full px-4 text-base outline-none placeholder:text-(--soft) placeholder:opacity-100; background: #ffffff14; }
@@ -107,7 +109,7 @@
 .reacao i:nth-child(3) { @apply text-lg; --x: 2.5rem; animation-delay: .22s; }
 @keyframes sobe { from { opacity: 0; transform: translate(-50%, 1rem) scale(.3); } 25% { opacity: 1; } 65% { opacity: 1; } to { opacity: 0; transform: translate(calc(-50% + var(--x, 0rem)), -3.6rem) scale(1.1); } }
 .conta { @apply ml-2 grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs tabular-nums; background: var(--main); color: var(--on); }
-.conversa { @apply grid gap-3; }
+.conversa { @apply grid grid-cols-[minmax(0,1fr)] gap-3; }
 .conversa ol { @apply -mx-2 grid content-start gap-1.5 overflow-y-auto overscroll-contain px-2 py-1; max-height: min(26rem, 52dvh); }
 .conversa li { @apply grid max-w-[88%] justify-items-start gap-0.5 justify-self-start; }
 .conversa li[data-minha='true'] { @apply justify-items-end justify-self-end; }

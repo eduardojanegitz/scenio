@@ -213,8 +213,23 @@ test('conversa e reações: chegam, não cobrem o vídeo, sobrevivem a uma queda
   }
   await sleep(1500); await expect(list.getByText('depois da queda')).toHaveCount(1);
   await expect(list.getByRole('listitem')).toHaveCount(3);
+  const size = b.viewportSize()!;
+  for (const width of [320, 360]) { await b.setViewportSize({ width, height: 740 }); await expect.poll(() => b.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width); }
+  await b.setViewportSize(size);
+  // As duas falam ao mesmo tempo, várias vezes: a ordem final é a mesma nos dois aparelhos.
+  for (let i = 0; i < 4; i++) { await Promise.all([a, b].map((p, k) => p.evaluate((t) => (window as any).scenio.say(t), `${k ? 'b' : 'a'}${i}`))); await sleep(300); }
+  const texts = (p: Page) => p.getByRole('list', { name: 'Mensagens' }).locator('li p').allInnerTexts();
+  await expect.poll(async () => (await texts(a)).length).toBe(11);
+  expect(await texts(a)).toEqual(await texts(b));
   await together(a, b, false);
   expect(await version(a)).toBe(v); // conversar não pausa nem muda a reprodução
+  // Só com o teclado: fechar devolve o foco a quem abriu.
+  for (const name of [/^Conversa/, /^Trocar vídeo/]) {
+    const tab = a.getByRole('button', { name }); if (await tab.getAttribute('aria-expanded') !== 'true') { await tab.focus(); await a.keyboard.press('Enter'); }
+    await a.locator('.painel input').focus(); await a.keyboard.press('Escape'); await expect(tab).toBeFocused();
+  }
+  await a.getByRole('button', { name: 'Parar de escrever' }).click();
+  for (const name of ['Escrever', 'Reagir']) { const open = a.getByRole('button', { name, exact: true }); await open.focus(); await a.keyboard.press('Enter'); await expect(open).toHaveCount(0); await a.keyboard.press('Escape'); await expect(open).toBeFocused(); }
 });
 
 test('mensagem em tela cheia abre uma faixa embaixo do vídeo e ela some sozinha', async ({ browser }) => {

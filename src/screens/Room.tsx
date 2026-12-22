@@ -44,7 +44,7 @@ function shown(v: View, panel: Panel): Panel {
   return panel === 'convite' && !isAlone(v) ? null : panel;
 }
 function Tabs({ session, panel, setPanel }: { session: Session } & PanelProps) {
-  const v = useView(session), tab = (p: 'conversa' | 'video') => ({ className: 'btn text-sm', 'aria-expanded': panel === p, onClick: () => setPanel(panel === p ? null : p) });
+  const v = useView(session), tab = (p: 'conversa' | 'video') => ({ id: `abre-${p}`, className: 'btn text-sm', 'aria-expanded': panel === p, onClick: () => setPanel(panel === p ? null : p) });
   if (v.refused) return null;
   return (
     <div className="flex gap-2">
@@ -88,7 +88,7 @@ function Stage({ session, full, panel, setPanel }: { session: Session; full: Ful
   // Por tempo, e não por :hover: ao entrar no player do YouTube, o navegador não avisa que o mouse saiu daqui.
   const wake = () => { setAwake(true); clearTimeout(sleep.current); sleep.current = window.setTimeout(() => setAwake(false), 3000); };
   useEffect(() => () => clearTimeout(sleep.current), []);
-  const [mode, setMode] = useState<'escrever' | 'reagir' | null>(null), cheer = v.cheers.at(-1), seat = cheer ? v.peers.findIndex((p) => p.pid === cheer.pid) : -1;
+  const [mode, setMode] = useState<'escrever' | 'reagir' | null>(null), back = useRef<string | null>(null), cheer = v.cheers.at(-1), seat = cheer ? v.peers.findIndex((p) => p.pid === cheer.pid) : -1;
   useEffect(() => { if (seat >= 0) nudge(seat); }, [cheer?.key]);
   useScene(v.refused ? null : { shot: 'sala', seats: [poseOf(v.peers[0]), poseOf(v.peers[1])], quiet: !!v.state?.started || v.phase === 'preparing' });
   if (v.refused === 'missing') return <Overlay title="Esta sala não existe mais" text="As salas são apagadas 24 horas depois que a última pessoa sai." />;
@@ -96,6 +96,7 @@ function Stage({ session, full, panel, setPanel }: { session: Session; full: Ful
   if (v.refused === 'replaced') return <Overlay title="A sala foi aberta em outra aba" text="Continue por lá, ou recarregue esta página para voltar a usar esta." />;
   const playing = !!v.state?.playing, pos = drag ?? v.position, held = !!v.state?.hold;
   const ended = playing && v.position >= (v.duration || Infinity), invite = isAlone(v) ? () => setPanel(shown(v, panel) === 'convite' ? null : 'convite') : undefined, inviting = shown(v, panel) === 'convite';
+  const close = (keyboard: boolean) => { back.current = keyboard ? mode : null; setMode(null); }, open = (m: 'escrever' | 'reagir') => { back.current = null; setMode(m); };
   const line = full?.on ? fullscreenLine(v) : null, talk = () => { if (!full?.on) setPanel('conversa'); };
   const commit = () => { if (drag !== null) { session.seek(drag); setDrag(null); } };
   return (
@@ -117,9 +118,9 @@ function Stage({ session, full, panel, setPanel }: { session: Session; full: Ful
             onChange={(e) => setDrag(+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ '--p': `${v.duration ? Math.min(100, pos / v.duration * 100) : 0}%` } as CSSProperties} className="tempo" />
           <span className="min-w-10">{clock(v.duration)}</span>
         </div>
-        {mode === 'escrever' ? <Composer session={session} v={v} onClose={() => setMode(null)} /> : mode === 'reagir' ? <Reactions session={session} v={v} onClose={() => setMode(null)} /> :
+        {mode === 'escrever' ? <Composer session={session} v={v} onClose={close} /> : mode === 'reagir' ? <Reactions session={session} v={v} onClose={close} /> :
         <div className="botoes">
-          <IconButton icon="reagir" label="Reagir" onClick={() => setMode('reagir')} />
+          <IconButton icon="reagir" label="Reagir" autoFocus={back.current === 'reagir'} onClick={() => open('reagir')} />
           {held ? <div className="flex flex-wrap justify-center gap-1">
             <button className="btn-main" disabled={!v.canControl || v.state!.hold!.includes(v.me ?? '')} onClick={() => session.play()}>Continuar sem esperar</button>
             <button className="btn" disabled={!v.canControl} onClick={() => session.pause()}>Manter pausado</button>
@@ -129,7 +130,7 @@ function Stage({ session, full, panel, setPanel }: { session: Session; full: Ful
             <IconButton icon="avancar" label="Avançar 10 s" disabled={!v.canControl} onClick={() => session.seek(v.position + 10)} />
           </div>}
           <div className="flex">
-          <IconButton icon="conversar" label="Escrever" onClick={() => setMode('escrever')} />
+          <IconButton icon="conversar" label="Escrever" autoFocus={back.current === 'escrever'} onClick={() => open('escrever')} />
           {full && <IconButton icon={full.on ? 'reduzir' : 'ampliar'} label={full.on ? 'Sair da tela cheia' : 'Tela cheia'} onClick={full.toggle} />}
           </div>
         </div>}
@@ -151,7 +152,7 @@ function Place({ v, seat, onTalk, invite, inviting }: { v: View; seat: 0 | 1; on
         {peer && <p className="text-sm leading-tight soft">{describe(peer)}</p>}
         {peer && <Bubble v={v} pid={peer.pid} onOpen={onTalk} />}
       </div>
-      {invite && <button className="btn mt-1 justify-self-center text-sm" aria-expanded={inviting} onClick={invite}>Convidar</button>}
+      {invite && <button id="abre-convite" className="btn mt-1 justify-self-center text-sm" aria-expanded={inviting} onClick={invite}>Convidar</button>}
     </div>
   );
 }
@@ -167,15 +168,17 @@ function describe(p: Peer) {
 function Side({ session, code, panel, setPanel }: { session: Session; code: string } & PanelProps) {
   const v = useView(session), [link, setLink] = useState(''), [error, setError] = useState(''), open = shown(v, panel);
   if (!open || v.refused) return null;
+  // Fechado, o foco volta para o botão que abriu; o contorno só aparece para quem usa o teclado.
+  const close = (keyboard: boolean, next: Panel = null) => { setPanel(next); document.getElementById(`abre-${open}`)?.focus({ focusVisible: keyboard } as FocusOptions); };
   function change(e: FormEvent) {
     e.preventDefault();
     const id = videoIdFrom(link);
     if (!id) return setError('Não reconheci esse link do YouTube.');
-    session.changeVideo(id); setLink(''); setError(''); setPanel(undefined);
+    session.changeVideo(id); setLink(''); setError(''); close(false, undefined);
   }
   return (
-    <aside key={open} className="painel" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
-      <div className="fechar"><IconButton icon="fechar" label="Fechar painel" onClick={() => setPanel(null)} /></div>
+    <aside key={open} className="painel" onKeyDown={(e) => { if (e.key === 'Escape') close(true); }}>
+      <div className="fechar"><IconButton icon="fechar" label="Fechar painel" onClick={(e) => close(e.detail === 0)} /></div>
       {open === 'convite' ? <Invite code={code} /> : open === 'conversa' ? <Conversation session={session} v={v} /> : (
         <form className="grid gap-3" onSubmit={change} noValidate>
           <h2 className="pr-12 text-2xl">Trocar o vídeo</h2>

@@ -4,6 +4,8 @@ import { REACTIONS, TEXT_MAX, type Reaction } from '../../shared/protocol.ts';
 import type { Cheer, Line, Session, View } from '../engine/session.ts';
 import { IconButton } from './Icon.tsx';
 
+/** keyboard: fechado pelo teclado; o foco volta para o botão que abriu. */
+type Close = (keyboard: boolean) => void;
 const FACES: Record<Reaction, [string, string]> = { amor: ['❤️', 'Amei'], riso: ['😂', 'Risada'], susto: ['😮', 'Surpresa'], choro: ['😢', 'Choro'], palmas: ['👏', 'Palmas'], fogo: ['🔥', 'Fogo'] };
 /** Tempo do balão na tela: o bastante para ler. */
 const reading = (text: string) => Math.min(11_000, 4000 + text.length * 55);
@@ -37,16 +39,16 @@ export function Spoken({ v }: { v: View }) {
   </>;
 }
 
-export function Reactions({ session, v, onClose }: { session: Session; v: View; onClose(): void }) {
+export function Reactions({ session, v, onClose }: { session: Session; v: View; onClose: Close }) {
   return (
-    <div className="linha" role="group" aria-label="Reações" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div className="linha" role="group" aria-label="Reações" onKeyDown={(e) => { if (e.key === 'Escape') onClose(true); }}>
       {REACTIONS.map((k, i) => <button key={k} type="button" autoFocus={i === 0} className="icone carinha" disabled={!v.online} aria-label={FACES[k][1]} title={FACES[k][1]} onClick={() => session.react(k)}>{FACES[k][0]}</button>)}
-      <IconButton icon="fechar" label="Fechar reações" onClick={onClose} />
+      <IconButton icon="fechar" label="Fechar reações" onClick={(e) => onClose(e.detail === 0)} />
     </div>
   );
 }
 
-export function Composer({ session, v, onClose }: { session: Session; v: View; onClose?: () => void }) {
+export function Composer({ session, v, onClose }: { session: Session; v: View; onClose?: Close }) {
   const [text, setText] = useState(''), field = useRef<HTMLInputElement>(null), other = otherOf(v), left = TEXT_MAX - text.length;
   function send(e: FormEvent) {
     e.preventDefault();
@@ -55,8 +57,8 @@ export function Composer({ session, v, onClose }: { session: Session; v: View; o
     field.current?.focus();
   }
   return (
-    <form className="linha escrever" onSubmit={send} onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}>
-      {onClose && <IconButton icon="fechar" label="Parar de escrever" onClick={onClose} />}
+    <form className="linha escrever" onSubmit={send} onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(true); }}>
+      {onClose && <IconButton icon="fechar" label="Parar de escrever" onClick={(e) => onClose(e.detail === 0)} />}
       <input ref={field} value={text} onChange={(e) => setText(e.target.value)} maxLength={TEXT_MAX} autoFocus autoComplete="off" enterKeyHint="send" disabled={!other} aria-label="Mensagem" placeholder={other ? `Escreva para ${other.name}` : 'Ninguém para ler agora'} />
       {left <= 40 && <span className="text-sm tabular-nums soft" aria-label={`Faltam ${left} letras`}>{left}</span>}
       <IconButton icon="enviar" label="Enviar" submit disabled={!other || !v.online || !text.trim()} />

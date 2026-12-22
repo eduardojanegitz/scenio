@@ -151,7 +151,7 @@ A entrega 1 não exige conta nenhuma. Para a 2, você cria as contas da Vercel, 
 
 ## 13. Entrega 4, chat e reações
 
-**[Aprovado em 22/12/2026]** Opção A, conversa nas poltronas (descartadas: B, coluna fixa; C, só balões). Construída e testada neste computador. Resultado aprovado pelo usuário no mesmo dia. Publicada em 22/12/2026 em https://scen-io.vercel.app e testada no ar com duas pessoas simuladas. **Pendente:** confirmação do teste em iPhone real.
+**[Aprovado em 22/12/2026]** Opção A, conversa nas poltronas (descartadas: B, coluna fixa; C, só balões). Construída e testada neste computador. Resultado aprovado pelo usuário no mesmo dia. Publicada em 22/12/2026 em https://scen-io.vercel.app e testada no ar com duas pessoas simuladas. O usuário testou no iPhone e confirmou que funcionou. Entrega concluída.
 
 - **Balão:** aparece embaixo da poltrona de quem falou, na cor da pessoa, por 4 a 11 s conforme o tamanho. Mostra 2 linhas no celular e 3 no computador; tocar nele abre a conversa.
 - **Barra:** "Reagir" e "Escrever" ocupam o lugar dos botões de reprodução enquanto abertos; o vídeo não muda de tamanho.
@@ -163,3 +163,13 @@ A entrega 1 não exige conta nenhuma. Para a 2, você cria as contas da Vercel, 
 - **Privacidade:** nada é gravado e não há criptografia de ponta a ponta. A página de privacidade diz isso.
 - **Medido em 22/12/2026, neste computador:** uma reação por segundo não mudou o desvio entre os aparelhos (até 35 ms, contra 36 ms sem reações) e o 3D volta a zero quadros depois. No celular simulado com processador 4 vezes mais lento houve uma única travada de 127 ms em 10 s.
 - **Publicação:** o servidor de salas mudou e precisa ir ao ar **antes** do site. O site antigo funciona com o servidor novo; o contrário deixaria mensagens sem confirmação.
+
+## 14. Entrega 5, testes finais **[Proposta, aguardando aprovação]**
+
+| Opção | O que inclui |
+|---|---|
+| **A. Essencial** (recomendada) | Sessão longa simulada (1 h), acessibilidade, ordem igual das mensagens nos dois aparelhos, correções do que aparecer; o usuário testa anúncio real e bateria em uma sessão de verdade |
+| B. Completa | A opção A mais outros navegadores e aparelhos (Firefox, Safari de computador, Android), que dependem de aparelhos emprestados |
+| C. Convidar já | Chamar pessoas de fora agora e corrigir pelo retorno delas |
+
+Pronto quando: 1 h sem perder a sincronia (até 500 ms em 95% do tempo), nenhum problema grave de acessibilidade, anúncio real sem deixar a sala presa.
